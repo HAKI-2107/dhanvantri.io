@@ -8,10 +8,10 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 let allPlaces = [];
-let allMedicines = [];
 let userPos = [17.385, 78.4867];
 const markersLayer = L.layerGroup().addTo(map);
 let routeLayer = null;
+let medDebounce = null;
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -328,76 +328,49 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Medicines (India) Page (data/medicines_india.json) ─────────
-async function loadMedicines() {
+// ─── 4. Medicines (India) — Live Cloudflare D1 Database Search ──────
+async function searchMedicinesFromDB() {
   const meta = document.getElementById("medMeta");
   const list = document.getElementById("medList");
+  const q = (document.getElementById("medSearchBox")?.value || "").trim();
+  const form = (document.getElementById("medTypeFilter")?.value || "all").toLowerCase();
   if (!meta || !list) return;
 
-  const candidates = ["data/medicines_india.json", "medicines_india.json", "data/medicines.json"];
-  let loadedFrom = null;
+  meta.textContent = q
+    ? `Searching Cloudflare D1 medicines database for "${q}"...`
+    : "Loading sample medicines from Cloudflare D1...";
 
-  for (const path of candidates) {
-    try {
-      const res = await fetch(path);
-      if (!res.ok) continue;
-      const data = await res.json();
-      allMedicines = Array.isArray(data) ? data : data.medicines || [];
-      loadedFrom = path;
-      break;
-    } catch {
-      // try next candidate path
+  try {
+    const endpoint = `${WORKER_URL}medicines?q=${encodeURIComponent(q)}&form=${encodeURIComponent(form)}&limit=24`;
+    const res = await fetch(endpoint);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const meds = data.medicines || [];
+
+    meta.textContent = `Showing ${meds.length} result(s) from live Cloudflare D1 database.`;
+
+    if (meds.length === 0 && q) {
+      list.innerHTML = `
+        <div class="callout">
+          No database match for <strong>${esc(q)}</strong>.
+          <div class="actions" style="margin-top:8px;">
+            <button type="button" class="route-btn" onclick="switchTab('assistant'); document.getElementById('chatInput').value='Tell me about the medicine ${esc(q)} (composition, uses, and precautions)'; document.getElementById('chatSendBtn').click();">
+              Ask AI Care Agent about "${esc(q)}"
+            </button>
+          </div>
+        </div>`;
+      return;
     }
-  }
 
-  if (loadedFrom) {
-    meta.textContent = `Loaded ${allMedicines.length} medicine records from ${loadedFrom}.`;
-    renderMedicines();
-  } else {
-    meta.textContent =
-      "Could not find data/medicines_india.json. Use the AI Care Agent below to look up any medicine.";
-    renderMedicines();
-  }
-}
-
-function renderMedicines() {
-  const list = document.getElementById("medList");
-  if (!list) return;
-  const q = (document.getElementById("medSearchBox")?.value || "").trim().toLowerCase();
-  const typeFilter = (document.getElementById("medTypeFilter")?.value || "all").toLowerCase();
-
-  const filtered = allMedicines.filter((m) => {
-    const mForm = String(m.form || m.type || "").toLowerCase();
-    if (typeFilter !== "all" && mForm !== typeFilter) return false;
-    if (!q) return true;
-    const hay = `${m.brand_india || ""} ${m.generic_name || ""} ${m.manufacturer || ""} ${m.where_used || ""} ${m.why_used || ""} ${m.form || ""} ${m.schedule || ""}`.toLowerCase();
-    return hay.includes(q);
-  });
-
-  if (filtered.length === 0 && q) {
-    list.innerHTML = `
-      <div class="callout">
-        No offline match for <strong>${esc(q)}</strong>.
-        <div class="actions" style="margin-top:8px;">
-          <button type="button" class="route-btn" onclick="switchTab('assistant'); document.getElementById('chatInput').value='Tell me about the medicine ${esc(q)} (composition, uses, and precautions)'; document.getElementById('chatSendBtn').click();">
-            Ask AI Care Agent about "${esc(q)}"
-          </button>
-        </div>
-      </div>`;
-    return;
-  }
-
-  list.innerHTML =
-    filtered
-      .slice(0, 24)
-      .map(
-        (m) => `
+    list.innerHTML =
+      meds
+        .map(
+          (m) => `
       <article class="place-card">
         <h3>${esc(m.brand_india || "Unnamed medicine")}</h3>
         <div class="badges">
           ${m.form ? `<span class="badge osm">${esc(m.form)}</span>` : ""}
           ${m.schedule ? `<span class="badge govt">${esc(m.schedule)}</span>` : ""}
-          ${m.india_only ? `<span class="badge">India</span>` : ""}
         </div>
         <div><strong>Composition:</strong> ${esc(m.generic_name || "Not listed")}</div>
         <div><strong>Manufacturer:</strong> ${esc(m.manufacturer || "Not listed")}</div>
@@ -406,12 +379,18 @@ function renderMedicines() {
         ${m.when_used ? `<div><strong>Pack / Timing:</strong> ${esc(m.when_used)}</div>` : ""}
         ${m.dosage_parameters ? `<div class="muted">${esc(m.dosage_parameters)}</div>` : ""}
       </article>`
-      )
-      .join("") || `<p class="muted">No matching medicines found.</p>`;
+        )
+        .join("") || `<p class="muted">No matching medicines found.</p>`;
+  } catch (err) {
+    meta.textContent = `Could not reach medicines database (${err.message}).`;
+  }
 }
 
 ["medSearchBox", "medTypeFilter"].forEach((id) => {
-  document.getElementById(id)?.addEventListener("input", renderMedicines);
+  document.getElementById(id)?.addEventListener("input", () => {
+    clearTimeout(medDebounce);
+    medDebounce = setTimeout(searchMedicinesFromDB, 250);
+  });
 });
 
 // ─── 5. Care Calendar Links (.ics, Google, Microsoft) ───────────────
@@ -449,7 +428,6 @@ function getAppState() {
   return {
     activeTab: document.querySelector(".tab.active")?.dataset?.tab || "dashboard",
     loadedPlaces: allPlaces.length,
-    loadedMedicines: allMedicines.length,
     emergencyNumbers: { emergency: "112", ambulance: "108", maternal_infant: "102" },
     currentPills: document.getElementById("currentPills")?.value || "",
   };
@@ -574,4 +552,4 @@ const initialHash = window.location.hash.replace("#", "") || "dashboard";
 switchTab(initialHash);
 
 loadPlaces();
-loadMedicines();
+searchMedicinesFromDB();

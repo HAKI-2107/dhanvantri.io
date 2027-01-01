@@ -4,8 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dhanvantri · Accessible Care Hub (Hyderabad)</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <header class="topbar">
@@ -39,7 +43,7 @@
   </section>
 
   <main class="container">
-    <nav class="tabs" role="tablist" aria-label="App pages">
+    <div class="tabs" role="tablist">
       <button class="tab active" data-tab="dashboard" type="button">Dashboard</button>
       <button class="tab" data-tab="explorer" type="button">Care Map &amp; Directory</button>
       <button class="tab" data-tab="medicines" type="button">Medicines (India)</button>
@@ -47,61 +51,51 @@
       <button class="tab" data-tab="schedule" type="button">Care Calendar</button>
       <button class="tab" data-tab="assistant" type="button">AI Care Agent</button>
       <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
-    </nav>
+    </div>
 
-    <!-- Page 1: Dashboard -->
+    <!-- 1. Dashboard -->
     <section id="panel-dashboard" class="panel active">
       <div class="card">
-        <h2>Overview Dashboard</h2>
-        <p class="muted" id="dashMeta">Loading live Hyderabad snapshot summary...</p>
+        <h2>Overview</h2>
+        <p class="muted" id="dashMeta">
+          Loading Hyderabad care snapshot... Select any page below or ask the AI Care Agent to take you there.
+        </p>
         <div class="places">
           <article class="place-card">
             <h3>Care Map &amp; Directory</h3>
-            <p class="muted">Browse verified Hyderabad hospitals, pharmacies, clinics, diagnostic labs, blood banks, and wheelchair tags with OSRM shortest-path routing.</p>
-            <div class="actions">
-              <button type="button" class="route-btn" onclick="switchTab('explorer')">Open Map Page</button>
-            </div>
+            <div class="muted">Search Hyderabad pharmacies, hospitals, clinics, diagnostic labs, blood banks, and wheelchair tags with OSRM shortest routes.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('explorer')">Open Map</button></div>
           </article>
           <article class="place-card">
             <h3>Medicines (India)</h3>
-            <p class="muted">Search Indian medicine compositions, substitutes, manufacturers, therapeutic uses, and MRP.</p>
-            <div class="actions">
-              <button type="button" class="route-btn" onclick="switchTab('medicines')">Open Medicines</button>
-            </div>
+            <div class="muted">Search 260,000+ Indian medicine brands and compositions directly from the live Cloudflare D1 database.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('medicines')">Search Medicines</button></div>
           </article>
           <article class="place-card">
             <h3>Triage &amp; Report Processor</h3>
-            <p class="muted">Deterministic red-flag severity check, first-aid steps, IndexedDB upload queue, and Vision AI image/report review.</p>
-            <div class="actions">
-              <button type="button" class="route-btn" onclick="switchTab('triage')">Open Triage</button>
-            </div>
+            <div class="muted">Run deterministic red-flag escalation checks and upload images or lab reports to IndexedDB + Vision AI.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('triage')">Open Triage</button></div>
           </article>
           <article class="place-card">
             <h3>Care Calendar</h3>
-            <p class="muted">Schedule prescribed doses, hydration, or follow-ups and export to Google Calendar, Outlook, or <code>.ics</code>.</p>
-            <div class="actions">
-              <button type="button" class="route-btn" onclick="switchTab('schedule')">Open Calendar</button>
-            </div>
+            <div class="muted">Schedule existing prescribed doses, meal timings, and follow-ups with Google Calendar, Microsoft Outlook, and .ics links.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('schedule')">Open Calendar</button></div>
           </article>
           <article class="place-card">
             <h3>AI Care Agent</h3>
-            <p class="muted">Zero-key empathetic chat powered by Cloudflare Workers AI—supports image uploads and controls every page directly.</p>
-            <div class="actions">
-              <button type="button" class="route-btn" onclick="switchTab('assistant')">Open AI Agent</button>
-            </div>
+            <div class="muted">Empathetic, zero-key assistant powered by Cloudflare Workers AI—can answer questions, review images, and navigate the app.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('assistant')">Ask AI Agent</button></div>
           </article>
           <article class="place-card">
             <h3>Data Provenance</h3>
-            <p class="muted">Inspect exact OpenStreetMap, Telangana DME/DCA, and Google Maps link policies with zero fabricated records.</p>
-            <div class="actions">
-              <button type="button" class="route-btn" onclick="switchTab('provenance')">View Sources</button>
-            </div>
+            <div class="muted">Review every public dataset, snapshot timestamp, licence verification link, and Section 4 compliance details.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('provenance')">View Sources</button></div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Page 2: Care Map & Directory -->
+    <!-- 2. Care Map & Directory -->
     <section id="panel-explorer" class="panel">
       <div class="card">
         <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
@@ -122,38 +116,35 @@
             <option value="osm">OpenStreetMap only</option>
           </select>
           <label class="inline"><input id="wheelchairOnly" type="checkbox" /> <code>wheelchair=yes/designated</code></label>
-          <input id="searchBox" type="search" placeholder="Search hospital, medical hall, street, or reg. no..." />
+          <input id="searchBox" type="search" placeholder="Search hospital, medical hall, phone, or reg. no..." />
           <button id="locateBtn" class="primary" type="button">Use My Location</button>
         </div>
         <div id="map"></div>
-        <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to calculate the driving path via OSRM, or open directions in Google Maps.</div>
+        <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to calculate the driving path via OSRM, or open live directions and ratings in Google Maps.</div>
         <div id="placesList" class="places"></div>
       </div>
     </section>
 
-    <!-- Page 3: Medicines (India) -->
+    <!-- 3. Medicines (India) — Live Cloudflare D1 -->
     <section id="panel-medicines" class="panel">
       <div class="card">
-        <h2>Medicines (India) Directory</h2>
-        <p class="muted">
-          Search Indian medicine records (compositions, substitutes, therapeutic uses, manufacturers, and MRP)
-          paired with nearby Hyderabad pharmacies in <strong>Care Map &amp; Directory</strong>.
-        </p>
-        <div class="row">
-          <input id="medSearchBox" type="search" placeholder="Search medicine name, salt/composition, or use..." />
-          <select id="medTypeFilter" aria-label="Medicine type" style="max-width: 220px;">
-            <option value="all">All types</option>
-            <option value="allopathy">Allopathy</option>
-            <option value="ayurveda">Ayurveda</option>
-            <option value="homeopathy">Homeopathy</option>
+        <h2>Medicines (India) — Live Database Search</h2>
+        <p class="muted" id="medMeta">Connecting to Cloudflare D1 medicines database...</p>
+        <div class="filters">
+          <input id="medSearchBox" type="search" placeholder="Search brand (e.g. Lukotas, Augmentin), composition, or use..." style="flex: 1 1 280px;" />
+          <select id="medTypeFilter" aria-label="Medicine form" style="max-width: 220px;">
+            <option value="all">All forms</option>
+            <option value="tablet">Tablets</option>
+            <option value="syrup">Syrups / Liquids</option>
+            <option value="injection">Injections</option>
+            <option value="painkiller">Painkillers</option>
           </select>
         </div>
-        <p class="muted" id="medMeta">Loading medicines dataset...</p>
         <div id="medList" class="places"></div>
       </div>
     </section>
 
-    <!-- Page 4: Triage & Report Processor -->
+    <!-- 4. Triage & Report Processor -->
     <section id="panel-triage" class="panel">
       <div class="grid-2">
         <div class="card">
@@ -183,7 +174,7 @@
 
         <div class="card">
           <h2>2. Media &amp; Diagnostic Report Processor</h2>
-          <p class="muted">Uploads stay inside your browser's IndexedDB queue. Images are reviewed objectively by Dhanvantri Vision AI; text/CSV reports are parsed directly.</p>
+          <p class="muted">Uploads stay inside your browser's IndexedDB queue (<code>queued → processing → done</code>). Images are reviewed via Dhanvantri Vision AI; text/CSV reports are parsed directly.</p>
           <input id="mediaInput" type="file" accept="image/*,video/*,.pdf,.txt,.csv" />
           <button id="processBtn" class="primary" type="button" style="margin-top: 10px;">Store in DB &amp; Run Processor</button>
           <div id="processorOut" class="callout">No files queued yet.</div>
@@ -191,7 +182,7 @@
       </div>
     </section>
 
-    <!-- Page 5: Care Calendar -->
+    <!-- 5. Care Calendar -->
     <section id="panel-schedule" class="panel">
       <div class="card">
         <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
@@ -205,33 +196,33 @@
       </div>
     </section>
 
-    <!-- Page 6: AI Care Agent -->
+    <!-- 6. AI Care Agent -->
     <section id="panel-assistant" class="panel">
       <div class="card">
         <h2>Dhanvantri AI Care Agent</h2>
         <p class="muted">Zero API key required. Describe any symptom, upload a health photo or lab report, or ask me to open any page, search Hyderabad care hubs, run triage, or add a reminder.</p>
-        <div id="chatMessages" class="chat-box">
-          <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can describe any symptoms, upload an image or report, or ask me to navigate any page for you.</div>
+        <div id="chatMessages" class="chat-log" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafbfd;margin-bottom:10px;">
+          <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can also ask me to check a medicine, find nearby Hyderabad hospitals, or review a photo/report.</div>
         </div>
-        <div class="row">
-          <input id="chatInput" type="text" placeholder="Describe how you feel or ask to search nearby care..." />
-          <input id="chatImageInput" type="file" accept="image/*" style="max-width: 220px;" />
-          <button id="chatSendBtn" class="primary" type="button" style="max-width: 110px;">Send</button>
+        <div class="row" style="align-items:stretch;">
+          <input id="chatImageInput" type="file" accept="image/*" aria-label="Optional image attachment" style="max-width:220px;" />
+          <input id="chatInput" type="text" placeholder="Type your message or symptom..." style="flex:1 1 260px;" />
+          <button id="chatSendBtn" class="primary" type="button">Send</button>
         </div>
       </div>
     </section>
 
-    <!-- Page 7: Data Provenance -->
+    <!-- 7. Data Provenance -->
     <section id="panel-provenance" class="panel">
       <div class="card">
         <h2>Section 4 Real-World Data Provenance</h2>
         <p class="muted">Zero fabricated rows, mock stock inventories, or cached Google Places display text are stored in this repository.</p>
         <ul>
           <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored locally in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
-          <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://dme.telangana.gov.in/open_record.php?ID=139" target="_blank" rel="noopener">DME ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://www.telangana.gov.in" target="_blank" rel="noopener">DCA</a>), and direct drug-licence verification via <a href="https://odls.telangana.gov.in/ThirdPartypublicview.aspx" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
-          <li><strong>Extensive A–Z Medicines Dataset of India:</strong> Optional local subset at <code>data/medicines.json</code> (MIT license, Kaggle).</li>
-          <li><strong>Google Maps outbound links:</strong> Used only as live navigation URLs (plus optional <code>google_place_id</code>); names, addresses, and phone numbers from Google Places are never saved to Git.</li>
-          <li><strong>Unreported stock &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a real facility with a timestamp.</li>
+          <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://dme.telangana.gov.in/open_record.php?ID=139" target="_blank" rel="noopener">DME ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://dca.telangana.gov.in/" target="_blank" rel="noopener">DCA</a>), and direct drug-licence verification via <a href="https://odls.telangana.gov.in/ThirdPartypublicview.aspx" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
+          <li><strong>Extensive A–Z Medicines Dataset of India (Kaggle):</strong> 260,000+ active Indian medicine records hosted in Cloudflare D1 (<code>dhanvantri-meds</code>) and queried live via <code>GET /medicines</code>.</li>
+          <li><strong>Google Maps outbound links:</strong> Used only as live navigation and rating URLs; Google Places display text is never saved to Git.</li>
+          <li><strong>Unreported stock, ratings &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a verified source.</li>
         </ul>
       </div>
     </section>
@@ -241,7 +232,10 @@
     Built individually for JARVIS Build Hackathon 2026 (IIT Madras BS · JARVIS Society). Triage outputs support care navigation and never replace a licensed physician.
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./app.js?v=6"></script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
