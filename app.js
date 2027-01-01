@@ -313,23 +313,35 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Medicines (India) Page ──────────────────────────────────────
+// ─── 4. Medicines (India) Page (medicines_india.json) ──────────────
 async function loadMedicines() {
   const meta = document.getElementById("medMeta");
   const list = document.getElementById("medList");
   if (!meta || !list) return;
 
-  try {
-    const res = await fetch("data/medicines.json");
-    if (!res.ok) throw new Error("No data/medicines.json found");
-    const data = await res.json();
-    allMedicines = Array.isArray(data) ? data : data.medicines || [];
-    meta.textContent = `Loaded ${allMedicines.length} medicine records from data/medicines.json.`;
+  const candidates = ["data/medicines_india.json", "medicines_india.json", "data/medicines.json"];
+  let loadedFrom = null;
+
+  for (const path of candidates) {
+    try {
+      const res = await fetch(path);
+      if (!res.ok) continue;
+      const data = await res.json();
+      allMedicines = Array.isArray(data) ? data : data.medicines || [];
+      loadedFrom = path;
+      break;
+    } catch {
+      // try next candidate path
+    }
+  }
+
+  if (loadedFrom) {
+    meta.textContent = `Loaded ${allMedicines.length} medicine records from ${loadedFrom}.`;
     renderMedicines();
-  } catch {
+  } else {
     meta.textContent =
-      "Place your exported Indian medicines subset at data/medicines.json to enable offline search. Meanwhile, use the AI Care Agent to ask about any medicine or filter Pharmacies in Care Map & Directory.";
-    list.innerHTML = "";
+      "Could not find data/medicines_india.json. Use the AI Care Agent below to look up any medicine.";
+    renderMedicines();
   }
 }
 
@@ -343,9 +355,22 @@ function renderMedicines() {
     const mType = String(m.type || "").toLowerCase();
     if (typeFilter !== "all" && mType !== typeFilter) return false;
     if (!q) return true;
-    const hay = `${m.name || ""} ${m.short_composition1 || ""} ${m.short_composition2 || ""} ${m.use0 || ""}`.toLowerCase();
+    const hay = `${m.name || ""} ${m.short_composition1 || ""} ${m.short_composition2 || ""} ${m.use0 || ""} ${m.manufacturer_name || ""}`.toLowerCase();
     return hay.includes(q);
   });
+
+  if (filtered.length === 0 && q) {
+    list.innerHTML = `
+      <div class="callout">
+        No offline match for <strong>${esc(q)}</strong>.
+        <div class="actions" style="margin-top:8px;">
+          <button type="button" class="route-btn" onclick="switchTab('assistant'); document.getElementById('chatInput').value='Tell me about the medicine ${esc(q)} (composition, uses, and precautions)'; document.getElementById('chatSendBtn').click();">
+            Ask AI Care Agent about "${esc(q)}"
+          </button>
+        </div>
+      </div>`;
+    return;
+  }
 
   list.innerHTML =
     filtered
