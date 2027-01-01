@@ -51,10 +51,12 @@ def main():
             side_fx = (row.get("Consolidated_Side_Effects") or "").strip()
             habit = (row.get("Habit Forming") or "").strip()
             price = (row.get("price(₹)") or "").strip()
+            manufacturer = (row.get("manufacturer_name") or "").strip()
 
             medicines.append({
                 "generic_name": generic,
                 "brand_india": brand,
+                "manufacturer": manufacturer,
                 "form": detect_form(brand, pack, t_class),
                 "schedule": "Rx" if habit.lower() == "yes" else "Verify Rx",
                 "india_only": True,

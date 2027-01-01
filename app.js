@@ -145,7 +145,53 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   });
 });
 
-// -------- India Medicines Directory (data/medicines_india.json) --------
+// -------- India Medicines Directory + Typo-Tolerant Fuzzy Search --------
+function editDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    const curr = [i];
+    for (let j = 1; j <= n; j++) {
+      curr[j] = Math.min(
+        prev[j] + 1,
+        curr[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+    prev = curr;
+  }
+  return prev[n];
+}
+
+function fuzzyScore(haystack, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return 100;
+  const text = haystack.toLowerCase();
+  if (text.includes(q)) return 100;
+
+  const qTokens = q.split(/\s+/).filter(Boolean);
+  const words = text.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+  let total = 0;
+
+  for (const qt of qTokens) {
+    let best = 0;
+    for (const w of words) {
+      if (w.includes(qt) || qt.includes(w)) {
+        best = 1;
+        break;
+      }
+      const dist = editDistance(qt, w);
+      const sim = 1 - dist / Math.max(qt.length, w.length);
+      if (sim > best) best = sim;
+    }
+    if (best < 0.62) return 0;
+    total += best;
+  }
+  return Math.round((total / qTokens.length) * 90);
+}
+
 async function loadMedicines() {
   const meta = document.getElementById("medMeta");
   if (!meta) return;
@@ -165,19 +211,36 @@ async function loadMedicines() {
 
 function renderMedicines() {
   const grid = document.getElementById("medGrid");
+  const meta = document.getElementById("medMeta");
   if (!grid) return;
+
   const form = document.getElementById("medFormFilter").value;
   const rx = document.getElementById("medRxFilter").value;
-  const q = document.getElementById("medSearch").value.trim().toLowerCase();
+  const q = document.getElementById("medSearch").value.trim();
 
-  const filtered = allMedicines.filter((m) => {
-    if (form !== "all" && (m.form || "").toLowerCase() !== form) return false;
-    if (rx !== "all" && (m.schedule || "").toUpperCase() !== rx.toUpperCase()) return false;
-    if (q && !`${m.generic_name} ${m.brand_india || ""} ${m.where_used || ""} ${m.why_used || ""}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
+  const scored = allMedicines
+    .filter((m) => {
+      if (form !== "all" && (m.form || "").toLowerCase() !== form) return false;
+      if (rx !== "all" && (m.schedule || "").toUpperCase() !== rx.toUpperCase()) return false;
+      return true;
+    })
+    .map((m) => {
+      const searchable = `${m.generic_name || ""} ${m.brand_india || ""} ${m.where_used || ""} ${m.why_used || ""} ${m.manufacturer || ""}`;
+      return { m, score: fuzzyScore(searchable, q) };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score);
 
-  grid.innerHTML = filtered.map((m) => {
+  if (meta && q) {
+    const exactHit = scored.some((x) => x.score === 100);
+    meta.innerHTML = scored.length
+      ? (exactHit
+          ? `Showing <strong>${scored.length}</strong> match(es) for "<strong>${esc(q)}</strong>".`
+          : `No exact match for "<strong>${esc(q)}</strong>" — showing <strong>${scored.length}</strong> closest match(es) (typo-corrected).`)
+      : `No close matches found for "<strong>${esc(q)}</strong>". Try another symptom, brand, generic name, or pharma company.`;
+  }
+
+  grid.innerHTML = scored.slice(0, 48).map(({ m }) => {
     const isRx = (m.schedule || "").toUpperCase() === "RX";
     const imgBlock = m.image_url
       ? `<img class="med-img" src="${esc(m.image_url)}" alt="${esc(m.generic_name)}" loading="lazy" />`
@@ -193,6 +256,7 @@ function renderMedicines() {
           </div>
           <h3>${esc(m.generic_name)}</h3>
           ${m.brand_india ? `<div class="muted">Common India brands: ${esc(m.brand_india)}</div>` : ""}
+          ${m.manufacturer ? `<div class="muted">Manufacturer: ${esc(m.manufacturer)}</div>` : ""}
           <ul class="med-kv">
             <li><strong>Where used:</strong> ${esc(m.where_used || "Not listed")}</li>
             <li><strong>When used:</strong> ${esc(m.when_used || "Per physician advice")}</li>
@@ -284,7 +348,7 @@ document.getElementById("addSchedBtn")?.addEventListener("click", () => {
   document.getElementById("schedCount").textContent = `${schedCount} slots`;
 });
 
-// -------- Gemini Streaming Agent (Colab-style dropdown + auto-navigation) --------
+// -------- Gemini Streaming Agent --------
 const GEMINI_KEY_STORAGE = "dhanvantri_gemini_key";
 
 function appendMsg(container, html, who) {
