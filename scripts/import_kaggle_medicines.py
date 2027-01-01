@@ -5,7 +5,6 @@ from pathlib import Path
 
 CSV_PATH = Path("raw/medicines_india.csv")
 OUT_PATH = Path("data/medicines_india.json")
-MAX_ROWS = 1500  # Keeps GitHub Pages fast; increase if you want more
 
 
 def detect_form(name: str, pack: str, t_class: str) -> str:
@@ -35,7 +34,8 @@ def main():
             comp1 = (row.get("short_composition1") or "").strip()
             comp2 = (row.get("short_composition2") or "").strip()
             generic = " + ".join(c for c in [comp1, comp2] if c) or brand
-            if not generic or generic.lower() in seen:
+            key = generic.lower()
+            if not generic or key in seen:
                 continue
 
             uses = [
@@ -70,10 +70,7 @@ def main():
                 "image_url": "",
                 "source_url": "https://www.kaggle.com/datasets/riturajsingh2004/extensive-a-z-medicines-dataset-of-india",
             })
-            seen.add(generic.lower())
-
-            if len(medicines) >= MAX_ROWS:
-                break
+            seen.add(key)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(
@@ -85,12 +82,13 @@ def main():
                 "count": len(medicines),
                 "medicines": medicines,
             },
-            indent=2,
             ensure_ascii=False,
+            separators=(",", ":"),
         ),
         encoding="utf-8",
     )
-    print(f"Saved {len(medicines)} deduplicated Indian medicines to {OUT_PATH}")
+    size_mb = OUT_PATH.stat().st_size / (1024 * 1024)
+    print(f"Saved ALL {len(medicines)} unique compositions to {OUT_PATH} ({size_mb:.2f} MB)")
 
 
 if __name__ == "__main__":
