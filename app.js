@@ -328,7 +328,7 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Medicines (India) Page (medicines_india.json) ──────────────
+// ─── 4. Medicines (India) Page (data/medicines_india.json) ─────────
 async function loadMedicines() {
   const meta = document.getElementById("medMeta");
   const list = document.getElementById("medList");
@@ -367,10 +367,10 @@ function renderMedicines() {
   const typeFilter = (document.getElementById("medTypeFilter")?.value || "all").toLowerCase();
 
   const filtered = allMedicines.filter((m) => {
-    const mType = String(m.type || m.form || "").toLowerCase();
-    if (typeFilter !== "all" && mType !== typeFilter) return false;
+    const mForm = String(m.form || m.type || "").toLowerCase();
+    if (typeFilter !== "all" && mForm !== typeFilter) return false;
     if (!q) return true;
-    const hay = `${m.brand_india || m.name || ""} ${m.generic_name || ""} ${m.manufacturer || ""} ${m.where_used || ""} ${m.form || ""} ${m.schedule || ""}`.toLowerCase();
+    const hay = `${m.brand_india || ""} ${m.generic_name || ""} ${m.manufacturer || ""} ${m.where_used || ""} ${m.why_used || ""} ${m.form || ""} ${m.schedule || ""}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -393,7 +393,7 @@ function renderMedicines() {
       .map(
         (m) => `
       <article class="place-card">
-        <h3>${esc(m.brand_india || m.name || "Unnamed medicine")}</h3>
+        <h3>${esc(m.brand_india || "Unnamed medicine")}</h3>
         <div class="badges">
           ${m.form ? `<span class="badge osm">${esc(m.form)}</span>` : ""}
           ${m.schedule ? `<span class="badge govt">${esc(m.schedule)}</span>` : ""}
@@ -401,7 +401,10 @@ function renderMedicines() {
         </div>
         <div><strong>Composition:</strong> ${esc(m.generic_name || "Not listed")}</div>
         <div><strong>Manufacturer:</strong> ${esc(m.manufacturer || "Not listed")}</div>
-        ${m.where_used ? `<div><strong>Use:</strong> ${esc(m.where_used)}</div>` : ""}
+        ${m.where_used ? `<div><strong>Uses:</strong> ${esc(m.where_used)}</div>` : ""}
+        ${m.why_used ? `<div><strong>Class:</strong> ${esc(m.why_used)}</div>` : ""}
+        ${m.when_used ? `<div><strong>Pack / Timing:</strong> ${esc(m.when_used)}</div>` : ""}
+        ${m.dosage_parameters ? `<div class="muted">${esc(m.dosage_parameters)}</div>` : ""}
       </article>`
       )
       .join("") || `<p class="muted">No matching medicines found.</p>`;
