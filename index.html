@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dhanvantri · Accessible Care Hub (Hyderabad)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -39,17 +39,70 @@
   </section>
 
   <main class="container">
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="explorer" type="button">Care Map &amp; Directory</button>
+    <nav class="tabs" role="tablist" aria-label="App pages">
+      <button class="tab active" data-tab="dashboard" type="button">Dashboard</button>
+      <button class="tab" data-tab="explorer" type="button">Care Map &amp; Directory</button>
       <button class="tab" data-tab="medicines" type="button">Medicines (India)</button>
       <button class="tab" data-tab="triage" type="button">Triage &amp; Report Processor</button>
       <button class="tab" data-tab="schedule" type="button">Care Calendar</button>
       <button class="tab" data-tab="assistant" type="button">AI Care Agent</button>
       <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
-    </div>
+    </nav>
 
-    <!-- Tab 1: Care Map & Directory -->
-    <section id="panel-explorer" class="panel active">
+    <!-- Page 1: Dashboard -->
+    <section id="panel-dashboard" class="panel active">
+      <div class="card">
+        <h2>Overview Dashboard</h2>
+        <p class="muted" id="dashMeta">Loading live Hyderabad snapshot summary...</p>
+        <div class="places">
+          <article class="place-card">
+            <h3>Care Map &amp; Directory</h3>
+            <p class="muted">Browse verified Hyderabad hospitals, pharmacies, clinics, diagnostic labs, blood banks, and wheelchair tags with OSRM shortest-path routing.</p>
+            <div class="actions">
+              <button type="button" class="route-btn" onclick="switchTab('explorer')">Open Map Page</button>
+            </div>
+          </article>
+          <article class="place-card">
+            <h3>Medicines (India)</h3>
+            <p class="muted">Search Indian medicine compositions, substitutes, manufacturers, therapeutic uses, and MRP.</p>
+            <div class="actions">
+              <button type="button" class="route-btn" onclick="switchTab('medicines')">Open Medicines</button>
+            </div>
+          </article>
+          <article class="place-card">
+            <h3>Triage &amp; Report Processor</h3>
+            <p class="muted">Deterministic red-flag severity check, first-aid steps, IndexedDB upload queue, and Vision AI image/report review.</p>
+            <div class="actions">
+              <button type="button" class="route-btn" onclick="switchTab('triage')">Open Triage</button>
+            </div>
+          </article>
+          <article class="place-card">
+            <h3>Care Calendar</h3>
+            <p class="muted">Schedule prescribed doses, hydration, or follow-ups and export to Google Calendar, Outlook, or <code>.ics</code>.</p>
+            <div class="actions">
+              <button type="button" class="route-btn" onclick="switchTab('schedule')">Open Calendar</button>
+            </div>
+          </article>
+          <article class="place-card">
+            <h3>AI Care Agent</h3>
+            <p class="muted">Zero-key empathetic chat powered by Cloudflare Workers AI—supports image uploads and controls every page directly.</p>
+            <div class="actions">
+              <button type="button" class="route-btn" onclick="switchTab('assistant')">Open AI Agent</button>
+            </div>
+          </article>
+          <article class="place-card">
+            <h3>Data Provenance</h3>
+            <p class="muted">Inspect exact OpenStreetMap, Telangana DME/DCA, and Google Maps link policies with zero fabricated records.</p>
+            <div class="actions">
+              <button type="button" class="route-btn" onclick="switchTab('provenance')">View Sources</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 2: Care Map & Directory -->
+    <section id="panel-explorer" class="panel">
       <div class="card">
         <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
         <p class="muted" id="snapshotMeta">Loading verified snapshot from <code>data/places.json</code>...</p>
@@ -78,7 +131,7 @@
       </div>
     </section>
 
-    <!-- Tab 2: Medicines (India) -->
+    <!-- Page 3: Medicines (India) -->
     <section id="panel-medicines" class="panel">
       <div class="card">
         <h2>Medicines (India) Directory</h2>
@@ -100,7 +153,7 @@
       </div>
     </section>
 
-    <!-- Tab 3: Triage & Report Processor -->
+    <!-- Page 4: Triage & Report Processor -->
     <section id="panel-triage" class="panel">
       <div class="grid-2">
         <div class="card">
@@ -138,7 +191,7 @@
       </div>
     </section>
 
-    <!-- Tab 4: Care Calendar -->
+    <!-- Page 5: Care Calendar -->
     <section id="panel-schedule" class="panel">
       <div class="card">
         <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
@@ -152,13 +205,13 @@
       </div>
     </section>
 
-    <!-- Tab 5: AI Care Agent -->
+    <!-- Page 6: AI Care Agent -->
     <section id="panel-assistant" class="panel">
       <div class="card">
         <h2>Dhanvantri AI Care Agent</h2>
-        <p class="muted">Zero API key required. Describe any symptom, upload a health photo or lab report, or ask me to open tabs, search Hyderabad hospitals/pharmacies, run triage, or add a reminder.</p>
+        <p class="muted">Zero API key required. Describe any symptom, upload a health photo or lab report, or ask me to open any page, search Hyderabad care hubs, run triage, or add a reminder.</p>
         <div id="chatMessages" class="chat-box">
-          <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can describe any symptoms, upload an image or report, or ask me to navigate the app for you.</div>
+          <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can describe any symptoms, upload an image or report, or ask me to navigate any page for you.</div>
         </div>
         <div class="row">
           <input id="chatInput" type="text" placeholder="Describe how you feel or ask to search nearby care..." />
@@ -168,7 +221,7 @@
       </div>
     </section>
 
-    <!-- Tab 6: Data Provenance -->
+    <!-- Page 7: Data Provenance -->
     <section id="panel-provenance" class="panel">
       <div class="card">
         <h2>Section 4 Real-World Data Provenance</h2>
@@ -176,7 +229,7 @@
         <ul>
           <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored locally in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
           <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://dme.telangana.gov.in/open_record.php?ID=139" target="_blank" rel="noopener">DME ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://www.telangana.gov.in" target="_blank" rel="noopener">DCA</a>), and direct drug-licence verification via <a href="https://odls.telangana.gov.in/ThirdPartypublicview.aspx" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
-          <li><strong>Extensive A–Z Medicines Dataset of India:</strong> Optional local subset at <code>data/medicines.json</code> (MIT license, from Kaggle).</li>
+          <li><strong>Extensive A–Z Medicines Dataset of India:</strong> Optional local subset at <code>data/medicines.json</code> (MIT license, Kaggle).</li>
           <li><strong>Google Maps outbound links:</strong> Used only as live navigation URLs (plus optional <code>google_place_id</code>); names, addresses, and phone numbers from Google Places are never saved to Git.</li>
           <li><strong>Unreported stock &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a real facility with a timestamp.</li>
         </ul>
@@ -189,6 +242,6 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>

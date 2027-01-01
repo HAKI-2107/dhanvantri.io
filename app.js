@@ -42,21 +42,33 @@ function googleMapsLink(p) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${pid}`;
 }
 
-// ─── Tab Navigation ─────────────────────────────────────────────────
+// ─── Multi-Page Hash Router ─────────────────────────────────────────
 function switchTab(tabName) {
+  if (!document.getElementById(`panel-${tabName}`)) tabName = "dashboard";
+
   document.querySelectorAll(".tab").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tabName);
   });
   document.querySelectorAll(".panel").forEach((p) => {
     p.classList.toggle("active", p.id === `panel-${tabName}`);
   });
+
+  if (window.location.hash !== `#${tabName}`) {
+    history.replaceState(null, "", `#${tabName}`);
+  }
   if (tabName === "explorer") {
     setTimeout(() => map.invalidateSize(), 150);
   }
 }
+window.switchTab = switchTab;
 
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+window.addEventListener("hashchange", () => {
+  const next = window.location.hash.replace("#", "") || "dashboard";
+  switchTab(next);
 });
 
 // ─── 1. Severity & First-Aid Escalation ─────────────────────────────
@@ -184,19 +196,23 @@ async function loadPlaces() {
     const osmCount = allPlaces.length - govtCount;
     const wcCount = allPlaces.filter((p) => ["yes", "designated"].includes(p.wheelchair)).length;
 
-    const setKpi = (id, val) => {
+    const setText = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
     };
-    setKpi("kpiTotal", allPlaces.length);
-    setKpi("kpiGovt", govtCount);
-    setKpi("kpiOsm", osmCount);
-    setKpi("kpiWc", wcCount);
+    setText("kpiTotal", allPlaces.length);
+    setText("kpiGovt", govtCount);
+    setText("kpiOsm", osmCount);
+    setText("kpiWc", wcCount);
 
-    const meta = document.getElementById("snapshotMeta");
-    if (meta) {
-      meta.textContent = `Loaded ${allPlaces.length} verified records (snapshot: ${data.fetched_at}). Medicine stock and blood-unit counts show "Not reported" unless supplied by an actual facility.`;
-    }
+    setText(
+      "snapshotMeta",
+      `Loaded ${allPlaces.length} verified records (snapshot: ${data.fetched_at}). Medicine stock and blood-unit counts show "Not reported" unless supplied by an actual facility.`
+    );
+    setText(
+      "dashMeta",
+      `${allPlaces.length} Hyderabad care records loaded (${osmCount} OpenStreetMap, ${govtCount} Telangana Govt, ${wcCount} tagged wheelchair accessible). Select any page below or ask the AI Care Agent to take you there.`
+    );
     renderPlaces();
   } catch (err) {
     console.error("Failed to load data/places.json:", err);
@@ -297,7 +313,7 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Medicines (India) Tab ───────────────────────────────────────
+// ─── 4. Medicines (India) Page ──────────────────────────────────────
 async function loadMedicines() {
   const meta = document.getElementById("medMeta");
   const list = document.getElementById("medList");
@@ -388,7 +404,7 @@ document.getElementById("addSchedBtn")?.addEventListener("click", () => {
 // ─── 6. Zero-Key Empathetic AI Agent + Image Upload + App Takeover ──
 function getAppState() {
   return {
-    activeTab: document.querySelector(".tab.active")?.dataset?.tab || "assistant",
+    activeTab: document.querySelector(".tab.active")?.dataset?.tab || "dashboard",
     loadedPlaces: allPlaces.length,
     loadedMedicines: allMedicines.length,
     emergencyNumbers: { emergency: "112", ambulance: "108", maternal_infant: "102" },
@@ -510,11 +526,9 @@ document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
   }
 });
 
-// Auto-switch to tab if URL hash matches (e.g. #medicines, #assistant)
-const initialHash = window.location.hash.replace("#", "");
-if (initialHash && document.getElementById(`panel-${initialHash}`)) {
-  switchTab(initialHash);
-}
+// Start on hash page if valid, otherwise Dashboard
+const initialHash = window.location.hash.replace("#", "") || "dashboard";
+switchTab(initialHash);
 
 loadPlaces();
 loadMedicines();
