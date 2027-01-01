@@ -404,7 +404,6 @@ window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(user
   }
 };
 
-// Optional hook for your existing chatbox form/send button if IDs match
 document.getElementById("chatSendBtn")?.addEventListener("click", async () => {
   const input = document.getElementById("chatInput");
   const log = document.getElementById("chatMessages");
@@ -431,5 +430,18 @@ document.getElementById("chatSendBtn")?.addEventListener("click", async () => {
   if (fileEl) fileEl.value = "";
   log.scrollTop = log.scrollHeight;
 });
+
+document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById("chatSendBtn")?.click();
+  }
+});
+
+// Auto-switch to tab if URL hash matches (e.g. #assistant)
+const initialHash = window.location.hash.replace("#", "");
+if (initialHash && document.getElementById(`panel-${initialHash}`)) {
+  switchTab(initialHash);
+}
 
 loadPlaces();

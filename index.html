@@ -47,7 +47,6 @@
       <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
     </div>
 
-    <!-- Tab 1: Map & Directory -->
     <section id="panel-explorer" class="panel active">
       <div class="card">
         <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
@@ -77,7 +76,6 @@
       </div>
     </section>
 
-    <!-- Tab 2: Triage & Report Processor -->
     <section id="panel-triage" class="panel">
       <div class="grid-2">
         <div class="card">
@@ -115,7 +113,6 @@
       </div>
     </section>
 
-    <!-- Tab 3: Care Calendar -->
     <section id="panel-schedule" class="panel">
       <div class="card">
         <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
@@ -129,23 +126,21 @@
       </div>
     </section>
 
-    <!-- Tab 4: Zero-Key Empathetic AI Care Agent -->
     <section id="panel-assistant" class="panel">
       <div class="card">
         <h2>Dhanvantri AI Care Agent</h2>
-        <p class="muted">No API key required. Ask about any symptom, upload a health photo or lab report, or ask me to open tabs, search Hyderabad hospitals/pharmacies, run triage, or schedule a reminder.</p>
-        <div id="chatMessages" class="callout" style="max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+        <p class="muted">Zero API key required. Describe any symptom, upload a health photo or lab report, or ask me to open tabs, search Hyderabad hospitals/pharmacies, run triage, or add a reminder.</p>
+        <div id="chatMessages" class="chat-box">
           <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can describe any symptoms, upload an image or report, or ask me to navigate the app for you.</div>
         </div>
         <div class="row">
           <input id="chatInput" type="text" placeholder="Describe how you feel or ask to search nearby care..." />
           <input id="chatImageInput" type="file" accept="image/*" style="max-width: 220px;" />
-          <button id="chatSendBtn" class="primary" type="button">Send</button>
+          <button id="chatSendBtn" class="primary" type="button" style="max-width: 110px;">Send</button>
         </div>
       </div>
     </section>
 
-    <!-- Tab 5: Data Provenance -->
     <section id="panel-provenance" class="panel">
       <div class="card">
         <h2>Section 4 Real-World Data Provenance</h2>
