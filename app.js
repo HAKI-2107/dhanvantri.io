@@ -230,7 +230,7 @@ function renderPlaces() {
     if (src === "telangana_govt" && p.source_kind !== "telangana_govt") return false;
     if (src === "osm" && p.source_kind === "telangana_govt") return false;
     if (wcOnly && !["yes", "designated"].includes(p.wheelchair)) return false;
-    if (q && !`${p.name} ${p.address || ""} ${p.registration_no || ""}`.toLowerCase().includes(q)) return false;
+    if (q && !`${p.name} ${p.address || ""} ${p.registration_no || ""} ${p.phone || ""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 
@@ -241,7 +241,10 @@ function renderPlaces() {
     .forEach((p) => {
       L.marker([p.lat, p.lng])
         .addTo(markersLayer)
-        .bindPopup(`<strong>${esc(p.name)}</strong><br>${esc(p.category)}`);
+        .bindPopup(
+          `<strong>${esc(p.name)}</strong><br>${esc(p.category)}` +
+          (p.phone ? `<br>Phone: <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>` : "")
+        );
     });
 
   const container = document.getElementById("placesList");
@@ -256,6 +259,16 @@ function renderPlaces() {
           p.lat != null && p.lng != null
             ? `<button type="button" class="route-btn" onclick="routeTo(${p.lat}, ${p.lng}, '${esc(p.name)}')">Shortest Route</button>`
             : "";
+
+        const phoneText = p.phone
+          ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`
+          : `<em>Not listed</em>`;
+
+        const ratingText =
+          p.rating != null
+            ? `<strong>${esc(p.rating)} / 5</strong>${p.review_count ? ` (${esc(p.review_count)} reviews)` : ""}`
+            : `<em>Not reported</em>`;
+
         return `
           <article class="place-card">
             <h3>${esc(p.name)}</h3>
@@ -263,12 +276,14 @@ function renderPlaces() {
               <span class="badge">${esc(p.category)}</span>
               <span class="badge ${isGovt ? "govt" : "osm"}">${isGovt ? "Telangana Govt" : "OpenStreetMap"}</span>
             </div>
-            <div>Address: ${esc(p.address || "Not listed")}</div>
+            <div><strong>Address:</strong> ${esc(p.address || "Not listed")}</div>
+            <div><strong>Phone:</strong> ${phoneText}</div>
+            <div><strong>Rating:</strong> ${ratingText}</div>
             <div>Wheelchair: <code>${esc(p.wheelchair || "Not reported")}</code> · Ramp: <code>${esc(p.ramp || "Not reported")}</code></div>
             <div>Stock / Blood units: <em>Not reported</em></div>
             <div class="actions">
               ${routeBtn}
-              <a href="${googleMapsLink(p)}" target="_blank" rel="noopener">Directions</a>
+              <a href="${googleMapsLink(p)}" target="_blank" rel="noopener">Directions / Ratings</a>
               ${p.phone ? `<a href="tel:${esc(p.phone)}">Call</a>` : ""}
               ${p.verify_licence_url ? `<a href="${esc(p.verify_licence_url)}" target="_blank" rel="noopener">Verify Licence</a>` : ""}
             </div>
