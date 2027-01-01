@@ -8,378 +8,161 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Sidebar Navigation -->
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <div>
-          <strong>Dhanvantri</strong>
-          <small>Hyderabad Care Hub</small>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Dhanvantri · Accessible Care Hub (Hyderabad)</span>
+    </div>
+    <nav class="sos-bar" aria-label="Emergency helplines">
+      <a class="sos" href="tel:112">Emergency 112</a>
+      <a class="sos secondary" href="tel:108">Ambulance 108</a>
+      <a class="sos secondary" href="tel:102">Maternal/Infant 102</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">JARVIS Build Hackathon 2026 · Track D (Unifying Tracks A, B &amp; C)</span>
+      <h1>Mobility-Aware Care Navigation, Triage &amp; AI Hub</h1>
+      <p>
+        Locate real Hyderabad pharmacies, registered hospitals, diagnostic centres, blood banks, and step-free public
+        access tags from verifiable OpenStreetMap and Telangana government records—paired with empathetic AI guidance,
+        image/report vision analysis, shortest-path routing, and calendar scheduling.
+      </p>
+      <div class="kpi-strip">
+        <div class="kpi"><div class="kpi-val" id="kpiTotal">—</div><div class="kpi-label">Verified Snapshot Records</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiGovt">—</div><div class="kpi-label">Telangana Govt Registry Rows</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiOsm">—</div><div class="kpi-label">OpenStreetMap POIs</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiWc">—</div><div class="kpi-label">Tagged Wheelchair Access</div></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="explorer" type="button">Care Map &amp; Directory</button>
+      <button class="tab" data-tab="triage" type="button">Triage &amp; Report Processor</button>
+      <button class="tab" data-tab="schedule" type="button">Care Calendar</button>
+      <button class="tab" data-tab="assistant" type="button">AI Care Agent</button>
+      <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
+    </div>
+
+    <!-- Tab 1: Map & Directory -->
+    <section id="panel-explorer" class="panel active">
+      <div class="card">
+        <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
+        <p class="muted" id="snapshotMeta">Loading verified snapshot from <code>data/places.json</code>...</p>
+        <div class="filters">
+          <select id="categoryFilter" aria-label="Category filter">
+            <option value="all">All categories</option>
+            <option value="pharmacy">Pharmacies / Medical Halls (Track A)</option>
+            <option value="blood_bank">Blood Banks (Track C)</option>
+            <option value="hospital">Hospitals</option>
+            <option value="clinic">Clinics</option>
+            <option value="laboratory">Diagnostic Centres</option>
+            <option value="public_building">Public Buildings (Track B)</option>
+          </select>
+          <select id="sourceFilter" aria-label="Source filter">
+            <option value="all">All sources</option>
+            <option value="telangana_govt">Telangana Govt Registry only</option>
+            <option value="osm">OpenStreetMap only</option>
+          </select>
+          <label class="inline"><input id="wheelchairOnly" type="checkbox" /> <code>wheelchair=yes/designated</code></label>
+          <input id="searchBox" type="search" placeholder="Search hospital, medical hall, street, or reg. no..." />
+          <button id="locateBtn" class="primary" type="button">Use My Location</button>
+        </div>
+        <div id="map"></div>
+        <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to calculate the driving path via OSRM, or open directions in Google Maps.</div>
+        <div id="placesList" class="places"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Triage & Report Processor -->
+    <section id="panel-triage" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Pills, Severity &amp; First-Aid Escalation</h2>
+          <p class="muted">Deterministic red-flag screen for deciding between routine monitoring, an in-person doctor/diagnostic visit, or emergency care.</p>
+          <label>Current prescribed pills
+            <input id="currentPills" type="text" placeholder="List medicines you are already taking" />
+          </label>
+          <div class="row">
+            <label>Severity score (1–10)
+              <input id="severityScore" type="number" min="1" max="10" value="3" />
+            </label>
+            <label>Temperature (°F, optional)
+              <input id="tempF" type="number" step="0.1" placeholder="e.g. 98.6" />
+            </label>
+          </div>
+          <fieldset class="flags">
+            <legend>Warning signs</legend>
+            <label><input type="checkbox" class="redflag" value="Chest pain or pressure" /> Chest pain or pressure</label>
+            <label><input type="checkbox" class="redflag" value="Trouble breathing" /> Trouble breathing</label>
+            <label><input type="checkbox" class="redflag" value="Heavy bleeding or fainting" /> Heavy bleeding or fainting</label>
+            <label><input type="checkbox" class="redflag" value="Confusion or slurred speech" /> Confusion or slurred speech</label>
+          </fieldset>
+          <button id="evalBtn" class="primary" type="button">Evaluate Severity</button>
+          <div id="triageOut" class="callout">Enter symptoms and existing pills to see escalation guidance and first-aid precautions.</div>
+        </div>
+
+        <div class="card">
+          <h2>2. Media &amp; Diagnostic Report Processor</h2>
+          <p class="muted">Uploads stay inside your browser's IndexedDB queue. Images are reviewed objectively by Dhanvantri Vision AI; text/CSV reports are parsed directly.</p>
+          <input id="mediaInput" type="file" accept="image/*,video/*,.pdf,.txt,.csv" />
+          <button id="processBtn" class="primary" type="button" style="margin-top: 10px;">Store in DB &amp; Run Processor</button>
+          <div id="processorOut" class="callout">No files queued yet.</div>
         </div>
       </div>
+    </section>
 
-      <nav class="nav-links" aria-label="Primary pages">
-        <a href="#dashboard" class="nav-item active" data-page="dashboard">Dashboard</a>
-        <a href="#map" class="nav-item" data-page="map">Care Map &amp; Directory</a>
-        <a href="#medicines" class="nav-item" data-page="medicines">Medicines (India)</a>
-        <a href="#triage" class="nav-item" data-page="triage">Triage &amp; Reports</a>
-        <a href="#schedule" class="nav-item" data-page="schedule">Care Calendar</a>
-        <a href="#assistant" class="nav-item" data-page="assistant">Gemini Agent</a>
-        <a href="#profile" class="nav-item" data-page="profile">My Profile</a>
-        <a href="#provenance" class="nav-item" data-page="provenance">Data Provenance</a>
-      </nav>
-
-      <div class="sos-stack">
-        <a class="sos primary" href="tel:112">Emergency · 112</a>
-        <a class="sos" href="tel:108">Ambulance · 108</a>
-        <a class="sos" href="tel:102">Maternal/Infant · 102</a>
-      </div>
-    </aside>
-
-    <!-- Main Content -->
-    <div class="main-wrap">
-      <header class="topbar">
-        <div>
-          <h1 id="pageTitle">Dashboard</h1>
-          <span class="sub">JARVIS Build Hackathon 2026 · Track D (Tracks A, B &amp; C Unified)</span>
+    <!-- Tab 3: Care Calendar -->
+    <section id="panel-schedule" class="panel">
+      <div class="card">
+        <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
+        <p class="muted">Add already-prescribed dose slots, hydration/meal reminders, or doctor visits and export directly to Google Calendar, Microsoft Outlook Calendar, or standard <code>.ics</code>.</p>
+        <div class="row">
+          <input id="schedTitle" type="text" placeholder="e.g. Prescribed morning dose after breakfast" />
+          <input id="schedStart" type="datetime-local" />
+          <button id="addSchedBtn" class="primary" type="button">Add Slot</button>
         </div>
-        <button id="chatToggleBtn" class="chat-pill" type="button">Ask Gemini Agent</button>
-      </header>
+        <ul id="schedList" class="sched-list"></ul>
+      </div>
+    </section>
 
-      <main class="content">
-        <!-- PAGE 1: DASHBOARD -->
-        <section id="page-dashboard" class="page active">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Verified Snapshot Records</div>
-              <div class="kpi-val" id="kpiTotal">—</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Telangana Govt Registry</div>
-              <div class="kpi-val" id="kpiGovt">—</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">OpenStreetMap POIs</div>
-              <div class="kpi-val" id="kpiOsm">—</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Wheelchair Tagged</div>
-              <div class="kpi-val" id="kpiWc">—</div>
-            </div>
-          </div>
+    <!-- Tab 4: Zero-Key Empathetic AI Care Agent -->
+    <section id="panel-assistant" class="panel">
+      <div class="card">
+        <h2>Dhanvantri AI Care Agent</h2>
+        <p class="muted">No API key required. Ask about any symptom, upload a health photo or lab report, or ask me to open tabs, search Hyderabad hospitals/pharmacies, run triage, or schedule a reminder.</p>
+        <div id="chatMessages" class="callout" style="max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+          <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can describe any symptoms, upload an image or report, or ask me to navigate the app for you.</div>
+        </div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="Describe how you feel or ask to search nearby care..." />
+          <input id="chatImageInput" type="file" accept="image/*" style="max-width: 220px;" />
+          <button id="chatSendBtn" class="primary" type="button">Send</button>
+        </div>
+      </div>
+    </section>
 
-          <div class="dash-grid">
-            <div class="card">
-              <h2>Quick Navigation</h2>
-              <p class="muted">Jump straight to any workflow in Dhanvantri.</p>
-              <div class="quick-grid">
-                <a href="#map" class="quick-tile">
-                  <strong>Find Care &amp; Route</strong>
-                  <span>Pharmacies, hospitals, labs &amp; blood banks</span>
-                </a>
-                <a href="#medicines" class="quick-tile">
-                  <strong>Medicines (India)</strong>
-                  <span>Tablets, syrups, injections &amp; painkillers</span>
-                </a>
-                <a href="#triage" class="quick-tile">
-                  <strong>Run Triage Check</strong>
-                  <span>Red-flag screen &amp; report parser</span>
-                </a>
-                <a href="#profile" class="quick-tile">
-                  <strong>My Health Profile</strong>
-                  <span>Email login, reports &amp; doctor history</span>
-                </a>
-                <a href="#schedule" class="quick-tile">
-                  <strong>Care Calendar</strong>
-                  <span>Google, Outlook &amp; .ics exports</span>
-                </a>
-                <a href="#assistant" class="quick-tile">
-                  <strong>Gemini Agent</strong>
-                  <span>Model dropdown, streaming &amp; auto-nav</span>
-                </a>
-              </div>
-            </div>
+    <!-- Tab 5: Data Provenance -->
+    <section id="panel-provenance" class="panel">
+      <div class="card">
+        <h2>Section 4 Real-World Data Provenance</h2>
+        <p class="muted">Zero fabricated rows, mock stock inventories, or cached Google Places display text are stored in this repository.</p>
+        <ul>
+          <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored locally in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
+          <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://dme.telangana.gov.in/open_record.php?ID=139" target="_blank" rel="noopener">DME ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://www.telangana.gov.in" target="_blank" rel="noopener">DCA</a>), and direct drug-licence verification via <a href="https://odls.telangana.gov.in/ThirdPartypublicview.aspx" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
+          <li><strong>Google Maps outbound links:</strong> Used only as live navigation URLs (plus optional <code>google_place_id</code>); names, addresses, and phone numbers from Google Places are never saved to Git.</li>
+          <li><strong>Unreported stock &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a real facility with a timestamp.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
 
-            <div class="card">
-              <h2>System Status</h2>
-              <p class="muted" id="dashStatus">Loading <code>data/places.json</code>...</p>
-              <div class="status-list">
-                <div class="status-row"><span>Triage Engine</span><span class="badge ok">Ready</span></div>
-                <div class="status-row"><span>IndexedDB Report Queue</span><span class="badge ok" id="queueCount">0 files</span></div>
-                <div class="status-row"><span>Saved Schedule Slots</span><span class="badge" id="schedCount">0 slots</span></div>
-                <div class="status-row"><span>Signed-in Profile</span><span class="badge" id="profileBadge">Guest</span></div>
-                <div class="status-row"><span>Agent Mode</span><span class="badge" id="dashAgentBadge">Local Agent</span></div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- PAGE 2: CARE MAP & DIRECTORY -->
-        <section id="page-map" class="page">
-          <div class="card">
-            <div class="filters">
-              <select id="categoryFilter" aria-label="Category">
-                <option value="all">All categories</option>
-                <option value="pharmacy">Pharmacies / Medical Halls</option>
-                <option value="blood_bank">Blood Banks</option>
-                <option value="hospital">Hospitals</option>
-                <option value="clinic">Clinics</option>
-                <option value="laboratory">Diagnostic Centres</option>
-                <option value="public_building">Public Buildings</option>
-              </select>
-              <select id="sourceFilter" aria-label="Source">
-                <option value="all">All sources</option>
-                <option value="telangana_govt">Telangana Govt only</option>
-                <option value="osm">OpenStreetMap only</option>
-              </select>
-              <label class="inline"><input id="wheelchairOnly" type="checkbox" /> Wheelchair access</label>
-              <input id="searchBox" type="search" placeholder="Search name, street, or reg. no..." />
-              <button id="locateBtn" class="btn-primary" type="button">Use My Location</button>
-            </div>
-            <div id="map"></div>
-            <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to draw the OSRM path, or open in Google Maps.</div>
-            <div id="placesList" class="places-grid"></div>
-          </div>
-        </section>
-
-        <!-- PAGE 3: INDIA MEDICINES DIRECTORY -->
-        <section id="page-medicines" class="page">
-          <div class="card">
-            <h2>India Medicines Reference &amp; Availability</h2>
-            <p class="muted">
-              Structured guide across tablets, syrups, injections, and painkillers available in India
-              (source: <code>data/medicines_india.json</code> — populate from CDSCO / Jan Aushadhi PMBJP records for Section 4 compliance).
-              <strong>Always follow a licensed doctor's prescription for dosing.</strong>
-            </p>
-            <div class="filters">
-              <select id="medFormFilter" aria-label="Dosage form">
-                <option value="all">All forms</option>
-                <option value="tablet">Tablets</option>
-                <option value="syrup">Syrups</option>
-                <option value="injection">Injections</option>
-                <option value="painkiller">Painkillers / Analgesics</option>
-              </select>
-              <select id="medRxFilter" aria-label="Prescription status">
-                <option value="all">Rx &amp; OTC</option>
-                <option value="OTC">OTC only</option>
-                <option value="Rx">Prescription (Rx) only</option>
-              </select>
-              <input id="medSearch" type="search" placeholder="Search generic name, brand, or use (e.g. fever, acidity)..." />
-            </div>
-            <div id="medMeta" class="callout">Loading <code>data/medicines_india.json</code>...</div>
-            <div id="medGrid" class="med-grid"></div>
-          </div>
-        </section>
-
-        <!-- PAGE 4: TRIAGE & REPORT PROCESSOR -->
-        <section id="page-triage" class="page">
-          <div class="dash-grid">
-            <div class="card">
-              <h2>1. Pills, Severity &amp; First-Aid Escalation</h2>
-              <label>Current prescribed pills &amp; context
-                <input id="currentPills" type="text" placeholder="List medicines you already take (or import from My Profile)" />
-              </label>
-              <div class="row">
-                <label>Severity (1–10)
-                  <input id="severityScore" type="number" min="1" max="10" value="3" />
-                </label>
-                <label>Temperature (°F)
-                  <input id="tempF" type="number" step="0.1" placeholder="e.g. 98.6" />
-                </label>
-              </div>
-              <fieldset class="flags">
-                <legend>Warning signs</legend>
-                <label><input type="checkbox" class="redflag" value="Chest pain or pressure" /> Chest pain or pressure</label>
-                <label><input type="checkbox" class="redflag" value="Trouble breathing" /> Trouble breathing</label>
-                <label><input type="checkbox" class="redflag" value="Heavy bleeding or fainting" /> Heavy bleeding or fainting</label>
-                <label><input type="checkbox" class="redflag" value="Confusion or slurred speech" /> Confusion or slurred speech</label>
-              </fieldset>
-              <button id="evalBtn" class="btn-primary" type="button">Evaluate Severity</button>
-              <div id="triageOut" class="callout">Enter symptoms and existing pills for deterministic escalation guidance.</div>
-            </div>
-
-            <div class="card">
-              <h2>2. Media &amp; Diagnostic Report Processor</h2>
-              <p class="muted">Stored locally in IndexedDB (<code>queued → processing → done</code>). <code>.txt</code>/<code>.csv</code> reports are parsed directly.</p>
-              <input id="mediaInput" type="file" accept="image/*,video/*,.pdf,.txt,.csv" />
-              <button id="processBtn" class="btn-primary" type="button" style="margin-top:10px;">Store &amp; Process</button>
-              <div id="processorOut" class="callout">No files queued yet.</div>
-            </div>
-          </div>
-        </section>
-
-        <!-- PAGE 5: CARE CALENDAR -->
-        <section id="page-schedule" class="page">
-          <div class="card">
-            <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
-            <p class="muted">Export directly to Google Calendar, Microsoft Outlook Calendar, or standard <code>.ics</code>.</p>
-            <div class="row">
-              <input id="schedTitle" type="text" placeholder="e.g. Prescribed morning dose after breakfast" />
-              <input id="schedStart" type="datetime-local" />
-              <button id="addSchedBtn" class="btn-primary" type="button">Add Slot</button>
-            </div>
-            <ul id="schedList" class="sched-list"></ul>
-          </div>
-        </section>
-
-        <!-- PAGE 6: FULL-PAGE GEMINI AGENT (Colab-style dropdown + streaming output) -->
-        <section id="page-assistant" class="page">
-          <div class="card chat-full">
-            <h2>Dhanvantri Gemini Agent</h2>
-            <p class="muted">
-              Same experience as the Colab <code>google.colab.ai</code> prompt cell—model dropdown, streaming output,
-              priority triage rules, and automatic section navigation.
-            </p>
-            <div class="agent-bar">
-              <select id="geminiModelSelect" aria-label="Gemini model">
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Fast)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (Reasoning)</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash (Legacy)</option>
-              </select>
-              <input id="geminiKeyInput" type="password" placeholder="Optional: Gemini API key (stored only in your browser)" />
-              <button id="saveGeminiKeyBtn" class="btn-primary" type="button">Enable Live Gemini</button>
-              <span id="agentModeBadge" class="badge">Local Agent Mode</span>
-            </div>
-            <div id="fullChatLog" class="chat-log"></div>
-            <div class="chat-chips">
-              <button class="chip" type="button" data-q="Open medicines directory">Open Medicines</button>
-              <button class="chip" type="button" data-q="Find wheelchair accessible hospitals">Wheelchair hospitals</button>
-              <button class="chip" type="button" data-q="Show blood banks">Blood banks</button>
-              <button class="chip" type="button" data-q="Emergency first aid for chest pain">Chest pain first aid</button>
-              <button class="chip" type="button" data-q="Open my profile">My Profile</button>
-            </div>
-            <form id="fullChatForm" class="chat-input-row">
-              <input id="fullChatInput" type="text" placeholder="Ask anything—navigate tabs, check priorities, or query care hubs..." />
-              <button class="btn-primary" type="submit">Submit</button>
-            </form>
-          </div>
-        </section>
-
-        <!-- PAGE 7: PROFILE & MEDICAL HISTORY -->
-        <section id="page-profile" class="page">
-          <div id="profileLoginCard" class="card login-box">
-            <h2>Sign in with Email</h2>
-            <p class="muted">Access your saved health profile, medical reports, and doctor-linked history stored privately in this browser.</p>
-            <form id="emailLoginForm" class="row">
-              <input id="loginEmail" type="email" required placeholder="Enter your email ID (e.g. you@example.com)" />
-              <button class="btn-primary" type="submit">Continue</button>
-            </form>
-          </div>
-
-          <div id="profileWorkspace" class="hidden">
-            <div class="card profile-head">
-              <div>
-                <h2 id="profileGreeting">Patient Profile</h2>
-                <span class="muted" id="signedInEmail"></span>
-              </div>
-              <div class="actions">
-                <button id="sendToTriageBtn" class="btn-primary" type="button">Use in Triage →</button>
-                <button id="logoutBtn" type="button">Sign Out</button>
-              </div>
-            </div>
-
-            <div class="dash-grid">
-              <div class="card">
-                <h2>Personal Health Snapshot</h2>
-                <form id="profileForm">
-                  <div class="row">
-                    <label>Full Name
-                      <input id="profName" type="text" placeholder="Your name" />
-                    </label>
-                    <label>Age
-                      <input id="profAge" type="number" min="0" max="120" placeholder="e.g. 22" />
-                    </label>
-                    <label>Blood Group
-                      <select id="profBlood">
-                        <option value="">Not set</option>
-                        <option>A+</option><option>A-</option>
-                        <option>B+</option><option>B-</option>
-                        <option>O+</option><option>O-</option>
-                        <option>AB+</option><option>AB-</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label>Known Allergies
-                    <input id="profAllergies" type="text" placeholder="e.g. Penicillin, Sulfa drugs, None" />
-                  </label>
-                  <label>Ongoing Conditions / Regular Medicines
-                    <input id="profMeds" type="text" placeholder="e.g. Asthma, Thyroid, Metformin 500mg" />
-                  </label>
-                  <label>Emergency Contact (Name &amp; Phone)
-                    <input id="profEmergency" type="text" placeholder="e.g. Parent - +91 9XXXXXXXXX" />
-                  </label>
-                  <button class="btn-primary" type="submit">Save Profile</button>
-                  <span id="profileSaveMsg" class="muted" style="margin-left:10px;"></span>
-                </form>
-              </div>
-
-              <div class="card">
-                <h2>Add Medical Report &amp; Visit History</h2>
-                <form id="historyForm">
-                  <div class="row">
-                    <label>Doctor Name
-                      <input id="histDoctor" type="text" required placeholder="e.g. Dr. Ramesh Rao" />
-                    </label>
-                    <label>Visit / Report Date
-                      <input id="histDate" type="date" required />
-                    </label>
-                  </div>
-                  <label>Hospital / Diagnostic Centre
-                    <input id="histFacility" type="text" placeholder="e.g. Osmania General Hospital / Diagnostics" />
-                  </label>
-                  <label>Condition / Report Title
-                    <input id="histTitle" type="text" required placeholder="e.g. CBC Blood Report / Fever Consultation" />
-                  </label>
-                  <label>Doctor Notes / Key Findings
-                    <textarea id="histNotes" rows="3" placeholder="Summary of diagnosis, readings, or prescribed next steps"></textarea>
-                  </label>
-                  <label>Attach Report File (Optional: PDF, Image, TXT, CSV)
-                    <input id="histFile" type="file" accept="image/*,.pdf,.txt,.csv" />
-                  </label>
-                  <button class="btn-primary" type="submit">Save to History</button>
-                </form>
-              </div>
-            </div>
-
-            <div class="card">
-              <h2>Saved Medical History &amp; Reports</h2>
-              <p class="muted">Review past doctor visits and attached reports here for faster triage and diagnosis.</p>
-              <div id="historyList" class="history-list"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- PAGE 8: DATA PROVENANCE -->
-        <section id="page-provenance" class="page">
-          <div class="card">
-            <h2>Section 4 Real-World Data Provenance</h2>
-            <p class="muted">Zero fabricated rows, mock stock inventories, or cached Google Places display text are stored in this repository.</p>
-            <ul class="prov-list">
-              <li><strong>OpenStreetMap Overpass API:</strong> Real Hyderabad POIs stored in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
-              <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments, Jeevandhara pharmacies, and direct ODLS licence verification links.</li>
-              <li><strong>India Medicines Directory:</strong> Reads from <code>data/medicines_india.json</code> (populate from CDSCO / Jan Aushadhi PMBJP records).</li>
-              <li><strong>Google Maps Outbound Links:</strong> Used strictly for live navigation links (no cached Google Places names, addresses, or phone numbers).</li>
-              <li><strong>Unreported Stock &amp; Blood Units:</strong> Shown honestly as <em>Not reported</em> unless supplied by a facility.</li>
-            </ul>
-          </div>
-        </section>
-      </main>
-    </div>
-  </div>
-
-  <!-- Floating Mini Chatbox Drawer -->
-  <div id="miniChat" class="mini-chat hidden">
-    <div class="mini-chat-head">
-      <strong>Gemini Care Agent</strong>
-      <button id="closeMiniChat" type="button" aria-label="Close chat">✕</button>
-    </div>
-    <div id="miniChatLog" class="chat-log compact"></div>
-    <form id="miniChatForm" class="chat-input-row">
-      <input id="miniChatInput" type="text" placeholder="Ask anything..." />
-      <button class="btn-primary" type="submit">Send</button>
-    </form>
-  </div>
+  <footer>
+    Built individually for JARVIS Build Hackathon 2026 (IIT Madras BS · JARVIS Society). Triage outputs support care navigation and never replace a licensed physician.
+  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
