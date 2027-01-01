@@ -1,7 +1,7 @@
 const WORKER_URL = "https://dhanvantri-agent.krishnaindeevar123.workers.dev/";
 let cfHistory = [];
 
-// ─── Map & Snapshot Setup ───────────────────────────────────────────
+// ─── Map Setup ──────────────────────────────────────────────────────
 const map = L.map("map").setView([17.385, 78.4867], 12);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors",
@@ -26,7 +26,9 @@ function esc(value) {
 function extractSafeReply(raw) {
   if (typeof raw === "string") return raw.trim();
   if (raw && typeof raw === "object") {
-    return String(raw.reply || raw.text || raw.message || raw.response || JSON.stringify(raw)).trim();
+    return String(
+      raw.reply || raw.text || raw.message || raw.response || JSON.stringify(raw)
+    ).trim();
   }
   return "";
 }
@@ -158,7 +160,8 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: "Please review this uploaded health image or report objectively and empathetically.",
+          message:
+            "Please review this uploaded health image or report objectively and empathetically.",
           imageBase64,
           history: [],
           appState: getAppState(),
@@ -167,7 +170,8 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
       const data = await res.json();
       summary = esc(extractSafeReply(data.reply || data.visionNotes) || summary);
     } catch {
-      summary = "Stored locally. Vision AI is temporarily unreachable—please consult a clinician.";
+      summary =
+        "Stored locally. Vision AI is temporarily unreachable—please consult a clinician.";
     }
   } else if (file.type.startsWith("text/") || /\.(txt|csv)$/i.test(file.name)) {
     const text = await file.text();
@@ -184,38 +188,45 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
   out.innerHTML = `<strong>Job ${esc(record.id)}</strong> — status: <code>${record.status}</code> (${esc(file.name)}, ${Math.round(file.size / 1024)} KB)<br>${summary}`;
 });
 
-// ─── 3. Hyderabad Snapshot, Filters & OSRM Shortest Route ───────────
+// ─── 3. Hyderabad Facilities — Live Cloudflare D1 (FACILITIES_DB) ────
 async function loadPlaces() {
   try {
-    const res = await fetch("data/places.json");
+    const res = await fetch(`${WORKER_URL}facilities?limit=1000`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    allPlaces = data.places || [];
+    allPlaces = data.facilities || [];
     window.allPlaces = allPlaces;
 
-    const govtCount = allPlaces.filter((p) => p.source_kind === "telangana_govt").length;
-    const osmCount = allPlaces.length - govtCount;
-    const wcCount = allPlaces.filter((p) => ["yes", "designated"].includes(p.wheelchair)).length;
+    const s = data.stats || {};
+    const total = s.total ?? allPlaces.length;
+    const govtCount =
+      s.govt ?? allPlaces.filter((p) => p.source_kind === "telangana_govt").length;
+    const osmCount = s.osm ?? (total - govtCount);
+    const wcCount =
+      s.wc ?? allPlaces.filter((p) => ["yes", "designated"].includes(p.wheelchair)).length;
 
     const setText = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
     };
-    setText("kpiTotal", allPlaces.length);
+    setText("kpiTotal", total);
     setText("kpiGovt", govtCount);
     setText("kpiOsm", osmCount);
     setText("kpiWc", wcCount);
 
     setText(
       "snapshotMeta",
-      `Loaded ${allPlaces.length} verified records (snapshot: ${data.fetched_at}). Medicine stock and blood-unit counts show "Not reported" unless supplied by an actual facility.`
+      `Loaded ${allPlaces.length} of ${total} verified records from live Cloudflare D1 (dhanvantri-facilities).`
     );
     setText(
       "dashMeta",
-      `${allPlaces.length} Hyderabad care records loaded (${osmCount} OpenStreetMap, ${govtCount} Telangana Govt, ${wcCount} tagged wheelchair accessible). Select any page below or ask the AI Care Agent to take you there.`
+      `${total} Hyderabad care records in D1 (${osmCount} OpenStreetMap, ${govtCount} Telangana Govt, ${wcCount} tagged wheelchair accessible). Select any page below or ask the AI Care Agent to take you there.`
     );
     renderPlaces();
   } catch (err) {
-    console.error("Failed to load data/places.json:", err);
+    console.error("Failed to load facilities from D1:", err);
+    const meta = document.getElementById("snapshotMeta");
+    if (meta) meta.textContent = `Could not reach facilities D1 endpoint (${err.message}).`;
   }
 }
 
@@ -230,20 +241,26 @@ function renderPlaces() {
     if (src === "telangana_govt" && p.source_kind !== "telangana_govt") return false;
     if (src === "osm" && p.source_kind === "telangana_govt") return false;
     if (wcOnly && !["yes", "designated"].includes(p.wheelchair)) return false;
-    if (q && !`${p.name} ${p.address || ""} ${p.registration_no || ""} ${p.phone || ""}`.toLowerCase().includes(q)) return false;
+    if (
+      q &&
+      !`${p.name} ${p.address || ""} ${p.registration_no || ""} ${p.phone || ""}`
+        .toLowerCase()
+        .includes(q)
+    )
+      return false;
     return true;
   });
 
   markersLayer.clearLayers();
   filtered
     .filter((p) => p.lat != null && p.lng != null)
-    .slice(0, 120)
+    .slice(0, 250)
     .forEach((p) => {
       L.marker([p.lat, p.lng])
         .addTo(markersLayer)
         .bindPopup(
           `<strong>${esc(p.name)}</strong><br>${esc(p.category)}` +
-          (p.phone ? `<br>Phone: <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>` : "")
+            (p.phone ? `<br>Phone: <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>` : "")
         );
     });
 
@@ -252,7 +269,7 @@ function renderPlaces() {
 
   container.innerHTML =
     filtered
-      .slice(0, 24)
+      .slice(0, 60)
       .map((p) => {
         const isGovt = p.source_kind === "telangana_govt";
         const routeBtn =
@@ -264,11 +281,6 @@ function renderPlaces() {
           ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`
           : `<em>Not listed</em>`;
 
-        const ratingText =
-          p.rating != null
-            ? `<strong>${esc(p.rating)} / 5</strong>${p.review_count ? ` (${esc(p.review_count)} reviews)` : ""}`
-            : `<em>Not reported</em>`;
-
         return `
           <article class="place-card">
             <h3>${esc(p.name)}</h3>
@@ -278,7 +290,7 @@ function renderPlaces() {
             </div>
             <div><strong>Address:</strong> ${esc(p.address || "Not listed")}</div>
             <div><strong>Phone:</strong> ${phoneText}</div>
-            <div><strong>Rating:</strong> ${ratingText}</div>
+            ${p.registration_no ? `<div><strong>Reg. No:</strong> <code>${esc(p.registration_no)}</code></div>` : ""}
             <div>Wheelchair: <code>${esc(p.wheelchair || "Not reported")}</code> · Ramp: <code>${esc(p.ramp || "Not reported")}</code></div>
             <div>Stock / Blood units: <em>Not reported</em></div>
             <div class="actions">
@@ -290,7 +302,7 @@ function renderPlaces() {
           </article>
         `;
       })
-      .join("") || `<p class="muted">No matching records in snapshot.</p>`;
+      .join("") || `<p class="muted">No matching records in D1.</p>`;
 }
 window.renderPlaces = renderPlaces;
 
@@ -307,7 +319,9 @@ window.routeTo = async (lat, lng, name) => {
       return;
     }
     if (routeLayer) map.removeLayer(routeLayer);
-    routeLayer = L.geoJSON(route.geometry, { style: { color: "#0c2d48", weight: 5 } }).addTo(map);
+    routeLayer = L.geoJSON(route.geometry, {
+      style: { color: "#0c2d48", weight: 5 },
+    }).addTo(map);
     map.fitBounds(routeLayer.getBounds(), { padding: [24, 24] });
     if (info) {
       info.innerHTML = `Shortest driving path to <strong>${esc(name)}</strong>: ${(route.distance / 1000).toFixed(2)} km (~${Math.round(route.duration / 60)} min).`;
@@ -328,7 +342,7 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Medicines (India) — Live Cloudflare D1 Database Search ──────
+// ─── 4. Medicines (India) — Live Cloudflare D1 (MEDS_DB) ────────────
 async function searchMedicinesFromDB() {
   const meta = document.getElementById("medMeta");
   const list = document.getElementById("medList");
@@ -423,7 +437,7 @@ document.getElementById("addSchedBtn")?.addEventListener("click", () => {
   list.appendChild(li);
 });
 
-// ─── 6. Zero-Key Empathetic AI Agent + Image Upload + App Takeover ──
+// ─── 6. Zero-Key Empathetic AI Agent + App Navigation ───────────────
 function getAppState() {
   return {
     activeTab: document.querySelector(".tab.active")?.dataset?.tab || "dashboard",
@@ -475,7 +489,10 @@ function executeAppAction(action) {
   }
 }
 
-window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(userText, fileInputEl) {
+window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(
+  userText,
+  fileInputEl
+) {
   let imageBase64 = null;
   const file = fileInputEl?.files?.[0];
   if (file && file.type.startsWith("image/")) {
