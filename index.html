@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Accessible Care Hub — Hyderabad | JARVIS Build Hackathon 2026</title>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Accessible Care Hub · Hyderabad</span>
+    </div>
+    <nav class="sos-bar" aria-label="Emergency helplines">
+      <a class="sos" href="tel:112">Emergency 112</a>
+      <a class="sos secondary" href="tel:108">Ambulance 108</a>
+      <a class="sos secondary" href="tel:102">Maternal/Infant 102</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">JARVIS Build Hackathon 2026 · Track D (Unifying Tracks A, B &amp; C)</span>
+      <h1>Mobility-Aware Care Navigation, Triage &amp; Report Hub</h1>
+      <p>
+        Locate real Hyderabad pharmacies, registered hospitals, diagnostic centres, blood banks, and step-free public
+        access tags from verifiable OpenStreetMap and Telangana government records—paired with red-flag triage,
+        client-side report parsing, shortest-path routing, and calendar scheduling.
+      </p>
+      <div class="kpi-strip">
+        <div class="kpi"><div class="kpi-val" id="kpiTotal">—</div><div class="kpi-label">Verified Snapshot Records</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiGovt">—</div><div class="kpi-label">Telangana Govt Registry Rows</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiOsm">—</div><div class="kpi-label">OpenStreetMap POIs</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiWc">—</div><div class="kpi-label">Tagged Wheelchair Access</div></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="explorer" type="button">Care Map &amp; Directory</button>
+      <button class="tab" data-tab="triage" type="button">Triage &amp; Report Processor</button>
+      <button class="tab" data-tab="schedule" type="button">Care Calendar</button>
+      <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
+    </div>
+
+    <section id="panel-explorer" class="panel active">
+      <div class="card">
+        <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
+        <p class="muted" id="snapshotMeta">Loading verified snapshot from <code>data/places.json</code>...</p>
+        <div class="filters">
+          <select id="categoryFilter" aria-label="Category filter">
+            <option value="all">All categories</option>
+            <option value="pharmacy">Pharmacies / Medical Halls (Track A)</option>
+            <option value="blood_bank">Blood Banks (Track C)</option>
+            <option value="hospital">Hospitals</option>
+            <option value="clinic">Clinics</option>
+            <option value="laboratory">Diagnostic Centres</option>
+            <option value="public_building">Public Buildings (Track B)</option>
+          </select>
+          <select id="sourceFilter" aria-label="Source filter">
+            <option value="all">All sources</option>
+            <option value="telangana_govt">Telangana Govt Registry only</option>
+            <option value="osm">OpenStreetMap only</option>
+          </select>
+          <label class="inline"><input id="wheelchairOnly" type="checkbox" /> <code>wheelchair=yes/designated</code></label>
+          <input id="searchBox" type="search" placeholder="Search hospital, medical hall, street, or reg. no..." />
+          <button id="locateBtn" class="primary" type="button">Use My Location</button>
+        </div>
+        <div id="map"></div>
+        <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to calculate the driving path via OSRM, or open directions in Google Maps.</div>
+        <div id="placesList" class="places"></div>
+      </div>
+    </section>
+
+    <section id="panel-triage" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Pills, Severity &amp; First-Aid Escalation</h2>
+          <p class="muted">Deterministic red-flag screen for deciding between routine monitoring, an in-person doctor/diagnostic visit, or emergency care.</p>
+          <label>Current prescribed pills
+            <input id="currentPills" type="text" placeholder="List medicines you are already taking" />
+          </label>
+          <div class="row">
+            <label>Severity score (1–10)
+              <input id="severityScore" type="number" min="1" max="10" value="3" />
+            </label>
+            <label>Temperature (°F, optional)
+              <input id="tempF" type="number" step="0.1" placeholder="e.g. 98.6" />
+            </label>
+          </div>
+          <fieldset class="flags">
+            <legend>Warning signs</legend>
+            <label><input type="checkbox" class="redflag" value="Chest pain or pressure" /> Chest pain or pressure</label>
+            <label><input type="checkbox" class="redflag" value="Trouble breathing" /> Trouble breathing</label>
+            <label><input type="checkbox" class="redflag" value="Heavy bleeding or fainting" /> Heavy bleeding or fainting</label>
+            <label><input type="checkbox" class="redflag" value="Confusion or slurred speech" /> Confusion or slurred speech</label>
+          </fieldset>
+          <button id="evalBtn" class="primary" type="button">Evaluate Severity</button>
+          <div id="triageOut" class="callout">Enter symptoms and existing pills to see escalation guidance and first-aid precautions.</div>
+        </div>
+
+        <div class="card">
+          <h2>2. Media &amp; Diagnostic Report Processor</h2>
+          <p class="muted">Uploads stay inside your browser's IndexedDB queue (<code>queued → processing → done</code>). Text/CSV reports are parsed directly against printed reference lines; images and videos are stored locally for doctor review.</p>
+          <input id="mediaInput" type="file" accept="image/*,video/*,.pdf,.txt,.csv" />
+          <button id="processBtn" class="primary" type="button" style="margin-top: 10px;">Store in DB &amp; Run Processor</button>
+          <div id="processorOut" class="callout">No files queued yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-schedule" class="panel">
+      <div class="card">
+        <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
+        <p class="muted">Add already-prescribed dose slots, hydration/meal reminders, or doctor visits and export directly to Google Calendar, Microsoft Outlook Calendar, or standard <code>.ics</code>.</p>
+        <div class="row">
+          <input id="schedTitle" type="text" placeholder="e.g. Prescribed morning dose after breakfast" />
+          <input id="schedStart" type="datetime-local" />
+          <button id="addSchedBtn" class="primary" type="button">Add Slot</button>
+        </div>
+        <ul id="schedList" class="sched-list"></ul>
+      </div>
+    </section>
+
+    <section id="panel-provenance" class="panel">
+      <div class="card">
+        <h2>Section 4 Real-World Data Provenance</h2>
+        <p class="muted">Zero fabricated rows, mock stock inventories, or cached Google Places display text are stored in this repository.</p>
+        <ul>
+          <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored locally in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
+          <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://telangana.gov.in" target="_blank" rel="noopener">DME Record ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://telangana.gov.in" target="_blank" rel="noopener">DCA Record ID 230</a>), and direct drug-licence verification via <a href="https://telangana.gov.in" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
+          <li><strong>Google Maps outbound links:</strong> Used only as live navigation URLs (plus optional <code>google_place_id</code>); names, addresses, and phone numbers from Google Places are never saved to Git.</li>
+          <li><strong>Unreported stock &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a real facility with a timestamp.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Built individually for JARVIS Build Hackathon 2026 (IIT Madras BS · JARVIS Society). Triage outputs support care navigation and never replace a licensed physician.
+  </footer>
+
+  <script src="https://unpkg.com"></script>
+  <script src="app.js"></script>
+</body>
+</html>
