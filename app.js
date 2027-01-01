@@ -8,6 +8,7 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 let allPlaces = [];
+let allMedicines = [];
 let userPos = [17.385, 78.4867];
 const markersLayer = L.layerGroup().addTo(map);
 let routeLayer = null;
@@ -22,6 +23,14 @@ function esc(value) {
   }[ch]));
 }
 
+function extractSafeReply(raw) {
+  if (typeof raw === "string") return raw.trim();
+  if (raw && typeof raw === "object") {
+    return String(raw.reply || raw.text || raw.message || raw.response || JSON.stringify(raw)).trim();
+  }
+  return "";
+}
+
 function googleMapsLink(p) {
   const dest =
     p.lat != null && p.lng != null
@@ -31,14 +40,6 @@ function googleMapsLink(p) {
     ? `&destination_place_id=${encodeURIComponent(p.google_place_id)}`
     : "";
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${pid}`;
-}
-
-function extractSafeReply(raw) {
-  if (typeof raw === "string") return raw.trim();
-  if (raw && typeof raw === "object") {
-    return String(raw.reply || raw.text || raw.message || raw.response || JSON.stringify(raw)).trim();
-  }
-  return "";
 }
 
 // ─── Tab Navigation ─────────────────────────────────────────────────
@@ -296,7 +297,65 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Care Calendar Links (.ics, Google, Microsoft) ───────────────
+// ─── 4. Medicines (India) Tab ───────────────────────────────────────
+async function loadMedicines() {
+  const meta = document.getElementById("medMeta");
+  const list = document.getElementById("medList");
+  if (!meta || !list) return;
+
+  try {
+    const res = await fetch("data/medicines.json");
+    if (!res.ok) throw new Error("No data/medicines.json found");
+    const data = await res.json();
+    allMedicines = Array.isArray(data) ? data : data.medicines || [];
+    meta.textContent = `Loaded ${allMedicines.length} medicine records from data/medicines.json.`;
+    renderMedicines();
+  } catch {
+    meta.textContent =
+      "Place your exported Indian medicines subset at data/medicines.json to enable offline search. Meanwhile, use the AI Care Agent to ask about any medicine or filter Pharmacies in Care Map & Directory.";
+    list.innerHTML = "";
+  }
+}
+
+function renderMedicines() {
+  const list = document.getElementById("medList");
+  if (!list) return;
+  const q = (document.getElementById("medSearchBox")?.value || "").trim().toLowerCase();
+  const typeFilter = (document.getElementById("medTypeFilter")?.value || "all").toLowerCase();
+
+  const filtered = allMedicines.filter((m) => {
+    const mType = String(m.type || "").toLowerCase();
+    if (typeFilter !== "all" && mType !== typeFilter) return false;
+    if (!q) return true;
+    const hay = `${m.name || ""} ${m.short_composition1 || ""} ${m.short_composition2 || ""} ${m.use0 || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  list.innerHTML =
+    filtered
+      .slice(0, 24)
+      .map(
+        (m) => `
+      <article class="place-card">
+        <h3>${esc(m.name || "Unnamed medicine")}</h3>
+        <div class="badges">
+          ${m.type ? `<span class="badge osm">${esc(m.type)}</span>` : ""}
+          ${m.price != null ? `<span class="badge govt">₹${esc(m.price)}</span>` : ""}
+        </div>
+        <div><strong>Composition:</strong> ${esc([m.short_composition1, m.short_composition2].filter(Boolean).join(" + ") || "Not listed")}</div>
+        <div><strong>Manufacturer:</strong> ${esc(m.manufacturer_name || "Not listed")}</div>
+        ${m.substitute0 ? `<div><strong>Substitute:</strong> ${esc(m.substitute0)}</div>` : ""}
+        ${m.use0 ? `<div><strong>Use:</strong> ${esc(m.use0)}</div>` : ""}
+      </article>`
+      )
+      .join("") || `<p class="muted">No matching medicines found.</p>`;
+}
+
+["medSearchBox", "medTypeFilter"].forEach((id) => {
+  document.getElementById(id)?.addEventListener("input", renderMedicines);
+});
+
+// ─── 5. Care Calendar Links (.ics, Google, Microsoft) ───────────────
 function toUtcStamp(dt) {
   return dt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
@@ -326,11 +385,12 @@ document.getElementById("addSchedBtn")?.addEventListener("click", () => {
   list.appendChild(li);
 });
 
-// ─── 5. Zero-Key Empathetic AI Agent + Image Upload + App Takeover ──
+// ─── 6. Zero-Key Empathetic AI Agent + Image Upload + App Takeover ──
 function getAppState() {
   return {
     activeTab: document.querySelector(".tab.active")?.dataset?.tab || "assistant",
     loadedPlaces: allPlaces.length,
+    loadedMedicines: allMedicines.length,
     emergencyNumbers: { emergency: "112", ambulance: "108", maternal_infant: "102" },
     currentPills: document.getElementById("currentPills")?.value || "",
   };
@@ -400,7 +460,9 @@ window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(user
     if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
     const data = await res.json();
 
-    const safeReply = extractSafeReply(data.reply) || "I'm here with you—could you tell me a bit more about how you're feeling?";
+    const safeReply =
+      extractSafeReply(data.reply) ||
+      "I'm here with you—could you tell me a bit more about how you're feeling?";
 
     cfHistory.push({ role: "user", content: userText || "[Image uploaded]" });
     cfHistory.push({ role: "assistant", content: safeReply });
@@ -448,9 +510,11 @@ document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
   }
 });
 
+// Auto-switch to tab if URL hash matches (e.g. #medicines, #assistant)
 const initialHash = window.location.hash.replace("#", "");
 if (initialHash && document.getElementById(`panel-${initialHash}`)) {
   switchTab(initialHash);
 }
 
 loadPlaces();
+loadMedicines();

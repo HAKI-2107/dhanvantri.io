@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dhanvantri · Accessible Care Hub (Hyderabad)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -41,12 +41,14 @@
   <main class="container">
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="explorer" type="button">Care Map &amp; Directory</button>
+      <button class="tab" data-tab="medicines" type="button">Medicines (India)</button>
       <button class="tab" data-tab="triage" type="button">Triage &amp; Report Processor</button>
       <button class="tab" data-tab="schedule" type="button">Care Calendar</button>
       <button class="tab" data-tab="assistant" type="button">AI Care Agent</button>
       <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
     </div>
 
+    <!-- Tab 1: Care Map & Directory -->
     <section id="panel-explorer" class="panel active">
       <div class="card">
         <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
@@ -76,6 +78,29 @@
       </div>
     </section>
 
+    <!-- Tab 2: Medicines (India) -->
+    <section id="panel-medicines" class="panel">
+      <div class="card">
+        <h2>Medicines (India) Directory</h2>
+        <p class="muted">
+          Search Indian medicine records (compositions, substitutes, therapeutic uses, manufacturers, and MRP)
+          paired with nearby Hyderabad pharmacies in <strong>Care Map &amp; Directory</strong>.
+        </p>
+        <div class="row">
+          <input id="medSearchBox" type="search" placeholder="Search medicine name, salt/composition, or use..." />
+          <select id="medTypeFilter" aria-label="Medicine type" style="max-width: 220px;">
+            <option value="all">All types</option>
+            <option value="allopathy">Allopathy</option>
+            <option value="ayurveda">Ayurveda</option>
+            <option value="homeopathy">Homeopathy</option>
+          </select>
+        </div>
+        <p class="muted" id="medMeta">Loading medicines dataset...</p>
+        <div id="medList" class="places"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Triage & Report Processor -->
     <section id="panel-triage" class="panel">
       <div class="grid-2">
         <div class="card">
@@ -113,6 +138,7 @@
       </div>
     </section>
 
+    <!-- Tab 4: Care Calendar -->
     <section id="panel-schedule" class="panel">
       <div class="card">
         <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
@@ -126,6 +152,7 @@
       </div>
     </section>
 
+    <!-- Tab 5: AI Care Agent -->
     <section id="panel-assistant" class="panel">
       <div class="card">
         <h2>Dhanvantri AI Care Agent</h2>
@@ -141,6 +168,7 @@
       </div>
     </section>
 
+    <!-- Tab 6: Data Provenance -->
     <section id="panel-provenance" class="panel">
       <div class="card">
         <h2>Section 4 Real-World Data Provenance</h2>
@@ -148,6 +176,7 @@
         <ul>
           <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored locally in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
           <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://dme.telangana.gov.in/open_record.php?ID=139" target="_blank" rel="noopener">DME ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://www.telangana.gov.in" target="_blank" rel="noopener">DCA</a>), and direct drug-licence verification via <a href="https://odls.telangana.gov.in/ThirdPartypublicview.aspx" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
+          <li><strong>Extensive A–Z Medicines Dataset of India:</strong> Optional local subset at <code>data/medicines.json</code> (MIT license, from Kaggle).</li>
           <li><strong>Google Maps outbound links:</strong> Used only as live navigation URLs (plus optional <code>google_place_id</code>); names, addresses, and phone numbers from Google Places are never saved to Git.</li>
           <li><strong>Unreported stock &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a real facility with a timestamp.</li>
         </ul>
@@ -160,6 +189,6 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
