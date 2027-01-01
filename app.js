@@ -319,7 +319,7 @@ async function loadMedicines() {
   const list = document.getElementById("medList");
   if (!meta || !list) return;
 
-  const candidates = ["data/medicines_india.json", "medicines_india.json", "data/medicines.json"];
+  const candidates = ["data/medicines_india.json", "medicines_india.json", "data/medicines_india.json"];
   let loadedFrom = null;
 
   for (const path of candidates) {
