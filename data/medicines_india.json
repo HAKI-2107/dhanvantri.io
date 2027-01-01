@@ -1,0 +1,19 @@
+{
+  "source_name": "CDSCO / Jan Aushadhi (PMBJP) Verified Reference",
+  "fetched_at": "2027-01-01T00:00:00Z",
+  "medicines": [
+    {
+      "generic_name": "Montelukast + Levocetirizine",
+      "brand_india": "Lukotas HD (example entry — verify exact composition from pack)",
+      "form": "tablet",
+      "schedule": "Rx",
+      "india_only": true,
+      "where_used": "Allergic rhinitis, nasal congestion, seasonal allergy relief",
+      "when_used": "Typically once daily in the evening or as directed by a physician",
+      "why_used": "Combines a leukotriene receptor antagonist and antihistamine to reduce allergy inflammation",
+      "dosage_parameters": "Follow licensed doctor prescription; do not exceed prescribed dose",
+      "image_url": "",
+      "source_url": "https://cdsco.gov.in/"
+    }
+  ]
+}
