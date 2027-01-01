@@ -1,14 +1,16 @@
 const PAGE_TITLES = {
   dashboard: "Dashboard",
   map: "Care Map & Directory",
+  medicines: "India Medicines Directory",
   triage: "Triage & Report Processor",
   schedule: "Care Calendar",
-  assistant: "Care Chatbox",
+  assistant: "Gemini Agent",
   profile: "My Profile & Medical History",
   provenance: "Data Provenance",
 };
 
 let allPlaces = [];
+let allMedicines = [];
 let userPos = [17.385, 78.4867];
 let map = null;
 let markersLayer = null;
@@ -43,7 +45,7 @@ function showPage(pageId) {
 window.addEventListener("hashchange", () => showPage(location.hash.replace("#", "")));
 showPage(location.hash.replace("#", "") || "dashboard");
 
-// Load real snapshot
+// -------- Load Real Snapshot (data/places.json) --------
 async function loadPlaces() {
   try {
     const res = await fetch("data/places.json");
@@ -143,7 +145,81 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   });
 });
 
-// Triage
+// -------- India Medicines Directory (data/medicines_india.json) --------
+async function loadMedicines() {
+  const meta = document.getElementById("medMeta");
+  if (!meta) return;
+  try {
+    const res = await fetch("data/medicines_india.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    allMedicines = Array.isArray(data.medicines) ? data.medicines : [];
+    meta.innerHTML = allMedicines.length
+      ? `Loaded <strong>${allMedicines.length}</strong> India-approved entries from <code>data/medicines_india.json</code> (source: ${esc(data.source_name || "CDSCO / Jan Aushadhi PMBJP")}).`
+      : `<code>data/medicines_india.json</code> is empty. Add verified CDSCO / Jan Aushadhi records to populate this directory.`;
+  } catch {
+    meta.innerHTML = `No <code>data/medicines_india.json</code> found yet. Create it with verified Indian drug records for Section 4 compliance (0 fabricated entries shown).`;
+  }
+  renderMedicines();
+}
+
+function renderMedicines() {
+  const grid = document.getElementById("medGrid");
+  if (!grid) return;
+  const form = document.getElementById("medFormFilter").value;
+  const rx = document.getElementById("medRxFilter").value;
+  const q = document.getElementById("medSearch").value.trim().toLowerCase();
+
+  const filtered = allMedicines.filter((m) => {
+    if (form !== "all" && (m.form || "").toLowerCase() !== form) return false;
+    if (rx !== "all" && (m.schedule || "").toUpperCase() !== rx.toUpperCase()) return false;
+    if (q && !`${m.generic_name} ${m.brand_india || ""} ${m.where_used || ""} ${m.why_used || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  grid.innerHTML = filtered.map((m) => {
+    const isRx = (m.schedule || "").toUpperCase() === "RX";
+    const imgBlock = m.image_url
+      ? `<img class="med-img" src="${esc(m.image_url)}" alt="${esc(m.generic_name)}" loading="lazy" />`
+      : `<div class="med-img">${esc((m.form || "Medicine").toUpperCase())} · INDIA</div>`;
+    return `
+      <article class="med-card">
+        ${imgBlock}
+        <div class="med-body">
+          <div>
+            <span class="badge ${isRx ? "rx" : "otc"}">${esc(m.schedule || "Verify Rx")}</span>
+            <span class="badge">${esc(m.form || "form")}</span>
+            ${m.india_only ? `<span class="badge ok">India</span>` : ""}
+          </div>
+          <h3>${esc(m.generic_name)}</h3>
+          ${m.brand_india ? `<div class="muted">Common India brands: ${esc(m.brand_india)}</div>` : ""}
+          <ul class="med-kv">
+            <li><strong>Where used:</strong> ${esc(m.where_used || "Not listed")}</li>
+            <li><strong>When used:</strong> ${esc(m.when_used || "Per physician advice")}</li>
+            <li><strong>Why used:</strong> ${esc(m.why_used || "Not listed")}</li>
+            <li><strong>Dosage parameters:</strong> ${esc(m.dosage_parameters || "Confirm dose with doctor")}</li>
+          </ul>
+          <div class="actions">
+            <button class="btn-primary" type="button" data-find-med="${esc(m.generic_name)}">Find Nearby Pharmacy →</button>
+            ${m.source_url ? `<a href="${esc(m.source_url)}" target="_blank" rel="noopener">Source</a>` : ""}
+          </div>
+        </div>
+      </article>
+    `;
+  }).join("") || `<p class="muted">No medicines match this filter yet.</p>`;
+}
+
+["medFormFilter", "medRxFilter", "medSearch"].forEach((id) =>
+  document.getElementById(id)?.addEventListener("input", renderMedicines)
+);
+document.getElementById("medGrid")?.addEventListener("click", (ev) => {
+  if (!ev.target.closest("[data-find-med]")) return;
+  document.getElementById("categoryFilter").value = "pharmacy";
+  document.getElementById("searchBox").value = "";
+  location.hash = "#map";
+});
+
+// -------- Triage & IndexedDB Report Processor --------
 document.getElementById("evalBtn")?.addEventListener("click", () => {
   const score = Number(document.getElementById("severityScore").value || 0);
   const temp = parseFloat(document.getElementById("tempF").value);
@@ -162,7 +238,6 @@ document.getElementById("evalBtn")?.addEventListener("click", () => {
   }
 });
 
-// IndexedDB queue
 function openQueueDB() {
   return new Promise((res, rej) => {
     const req = indexedDB.open("dhanvantri_db", 1);
@@ -177,8 +252,9 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
   const out = document.getElementById("processorOut");
   if (!file) { out.textContent = "Select a file first."; return; }
   const db = await openQueueDB();
-  const tx = db.transaction("uploads", "readwrite");
-  tx.objectStore("uploads").put({ id: `upl_${Date.now()}`, name: file.name, status: "done", uploaded_at: new Date().toISOString() });
+  db.transaction("uploads", "readwrite").objectStore("uploads").put({
+    id: `upl_${Date.now()}`, name: file.name, status: "done", uploaded_at: new Date().toISOString(),
+  });
   const countReq = db.transaction("uploads").objectStore("uploads").count();
   countReq.onsuccess = () => { document.getElementById("queueCount").textContent = `${countReq.result} files`; };
   let msg = "Stored locally in IndexedDB for doctor review.";
@@ -189,7 +265,7 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
   out.innerHTML = `<strong>${esc(file.name)}</strong> · status: <code>done</code><br>${msg}`;
 });
 
-// Care Calendar
+// -------- Care Calendar --------
 function toUtc(dt) { return dt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z"); }
 document.getElementById("addSchedBtn")?.addEventListener("click", () => {
   const title = document.getElementById("schedTitle").value.trim();
@@ -208,40 +284,124 @@ document.getElementById("addSchedBtn")?.addEventListener("click", () => {
   document.getElementById("schedCount").textContent = `${schedCount} slots`;
 });
 
-// Interactive Care Chatbox
-function appendMsg(container, text, who) {
+// -------- Gemini Streaming Agent (Colab-style dropdown + auto-navigation) --------
+const GEMINI_KEY_STORAGE = "dhanvantri_gemini_key";
+
+function appendMsg(container, html, who) {
   const div = document.createElement("div");
   div.className = `msg ${who}`;
-  div.innerHTML = text;
+  div.innerHTML = html;
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
+  return div;
 }
 
-function replyToChat(query) {
+function localReply(query) {
   const q = query.toLowerCase();
-  if (/chest pain|breathing|bleeding|faint|unconscious|emergency/.test(q)) {
-    return `<strong>Urgent warning:</strong> Call <a href="tel:112">112</a> or <a href="tel:108">108</a> right now. Sit or lie down safely and avoid extra unprescribed doses. You can also check the <a href="#triage">Triage page</a>.`;
-  }
   const cat = q.includes("blood") ? "blood_bank" : q.includes("pharm") || q.includes("med") ? "pharmacy" : q.includes("lab") || q.includes("diag") ? "laboratory" : q.includes("hosp") ? "hospital" : null;
   if (cat) {
     const matches = allPlaces.filter((p) => p.category === cat && (!q.includes("wheelchair") || ["yes", "designated"].includes(p.wheelchair))).slice(0, 3);
-    if (!matches.length) return `No matching <code>${cat}</code> records found in the current snapshot. Open <a href="#map">Care Map &amp; Directory</a> to browse all ${allPlaces.length} records.`;
-    return `Found <strong>${matches.length}</strong> sample matches from your verified snapshot:<br>` + matches.map((m) => `• <strong>${esc(m.name)}</strong> (${esc(m.wheelchair || "not reported")})`).join("<br>") + `<br><a href="#map">Open Care Map &amp; Directory →</a>`;
+    if (!matches.length) return `No matching <code>${cat}</code> records in the snapshot. Open <a href="#map">Care Map &amp; Directory</a> to browse all ${allPlaces.length} records.`;
+    return `Found <strong>${matches.length}</strong> verified matches:<br>` + matches.map((m) => `• <strong>${esc(m.name)}</strong> (${esc(m.wheelchair || "not reported")})`).join("<br>") + `<br><a href="#map">Open Care Map &amp; Directory →</a>`;
   }
-  return `I can search your verified Hyderabad snapshot (try <em>"Find wheelchair accessible hospitals"</em> or <em>"Show blood banks"</em>), check emergency red flags, or jump you to <a href="#triage">Triage</a>, <a href="#profile">My Profile</a>, or <a href="#schedule">Care Calendar</a>.`;
+  return `I can search your verified Hyderabad snapshot, check emergency red flags, or navigate you to <a href="#medicines">Medicines</a>, <a href="#triage">Triage</a>, <a href="#profile">My Profile</a>, or <a href="#schedule">Care Calendar</a>.`;
+}
+
+function routeAgentAction(q) {
+  const lower = q.toLowerCase();
+  if (/open medicine|tablet|syrup|injection|painkiller|drug/.test(lower)) { location.hash = "#medicines"; return "Navigated to <strong>India Medicines Directory</strong>."; }
+  if (/open profile|my report|doctor history|login|sign in/.test(lower)) { location.hash = "#profile"; return "Navigated to <strong>My Profile &amp; Medical History</strong>."; }
+  if (/open calendar|schedule|reminder/.test(lower)) { location.hash = "#schedule"; return "Navigated to <strong>Care Calendar</strong>."; }
+  if (/open triage|symptom|fever|check severity/.test(lower)) { location.hash = "#triage"; return "Navigated to <strong>Triage &amp; Report Processor</strong>."; }
+  if (/open map|hospital|pharmacy|blood bank/.test(lower)) { location.hash = "#map"; return "Navigated to <strong>Care Map &amp; Directory</strong>."; }
+  return "";
+}
+
+function updateAgentBadge() {
+  const hasKey = Boolean(localStorage.getItem(GEMINI_KEY_STORAGE));
+  const label = hasKey ? "Gemini Live Agent Active" : "Local Agent Mode";
+  const b1 = document.getElementById("agentModeBadge");
+  const b2 = document.getElementById("dashAgentBadge");
+  if (b1) { b1.textContent = label; b1.className = hasKey ? "badge ok" : "badge"; }
+  if (b2) { b2.textContent = hasKey ? "Gemini Live" : "Local Agent"; b2.className = hasKey ? "badge ok" : "badge"; }
+}
+
+document.getElementById("saveGeminiKeyBtn")?.addEventListener("click", () => {
+  const val = document.getElementById("geminiKeyInput").value.trim();
+  if (val) localStorage.setItem(GEMINI_KEY_STORAGE, val);
+  else localStorage.removeItem(GEMINI_KEY_STORAGE);
+  updateAgentBadge();
+});
+
+async function runAgentTurn(query, logEl) {
+  const actionNote = routeAgentAction(query);
+  if (/chest pain|breathing|bleeding|faint|unconscious|stroke|emergency/.test(query.toLowerCase())) {
+    appendMsg(logEl, `<strong>PRIORITY 1 — EMERGENCY:</strong> Call <a href="tel:112">112</a> or <a href="tel:108">108</a> immediately. ${actionNote}`, "bot");
+    return;
+  }
+
+  const key = localStorage.getItem(GEMINI_KEY_STORAGE);
+  if (!key) {
+    appendMsg(logEl, `${actionNote ? `${actionNote}<br>` : ""}${localReply(query)}`, "bot");
+    return;
+  }
+
+  const model = document.getElementById("geminiModelSelect")?.value || "gemini-2.5-flash";
+  const botEl = appendMsg(logEl, `${actionNote ? `${actionNote}<br>` : ""}<em>Thinking with ${esc(model)}...</em>`, "bot");
+  const context = `You are Dhanvantri Care Agent for Hyderabad, India. Verified facilities: ${allPlaces.length}. India medicines loaded: ${allMedicines.length}. Prioritize: (1) emergencies 112/108, (2) doctor visit/triage, (3) navigation and medicine verification. Never prescribe new drugs or invent stock.`;
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: `${context}\n\nUser: ${query}` }] }] }),
+      }
+    );
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let acc = "";
+    let buf = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() || "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(payload).candidates?.[0]?.content?.parts?.[0]?.text || "";
+          acc += chunk;
+          botEl.innerHTML = `${actionNote ? `${actionNote}<br>` : ""}${esc(acc).replace(/\n/g, "<br>")}`;
+          logEl.scrollTop = logEl.scrollHeight;
+        } catch {}
+      }
+    }
+    if (!acc) botEl.innerHTML = `${actionNote ? `${actionNote}<br>` : ""}No response from ${esc(model)}.`;
+  } catch {
+    botEl.innerHTML = `${actionNote ? `${actionNote}<br>` : ""}Gemini stream failed—using local agent.<br>${localReply(query)}`;
+  }
 }
 
 function wireChat(formId, inputId, logId) {
   const log = document.getElementById(logId);
-  appendMsg(log, "Hi! Ask me for nearby hospitals, pharmacies, blood banks, wheelchair access, or red-flag first aid.", "bot");
-  document.getElementById(formId)?.addEventListener("submit", (ev) => {
+  if (!log) return;
+  appendMsg(log, "Hi! I'm your Dhanvantri Care Agent. Ask to navigate tabs, find hospitals/pharmacies/blood banks, or check red-flag priorities.", "bot");
+  document.getElementById(formId)?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const input = document.getElementById(inputId);
     const q = input.value.trim();
     if (!q) return;
     appendMsg(log, esc(q), "user");
-    appendMsg(log, replyToChat(q), "bot");
     input.value = "";
+    await runAgentTurn(q, log);
   });
 }
 
@@ -254,7 +414,6 @@ document.querySelectorAll(".chip").forEach((chip) => {
     document.getElementById("fullChatForm").dispatchEvent(new Event("submit"));
   });
 });
-
 document.getElementById("chatToggleBtn")?.addEventListener("click", () => {
   document.getElementById("miniChat").classList.toggle("hidden");
 });
@@ -264,16 +423,9 @@ document.getElementById("closeMiniChat")?.addEventListener("click", () => {
 
 // -------- Profile, Email Login & Doctor-Linked History --------
 const ACTIVE_USER_KEY = "dhanvantri_active_email";
-
-function getActiveEmail() {
-  return localStorage.getItem(ACTIVE_USER_KEY) || "";
-}
-function profileKey(email) {
-  return `dhanvantri_profile_${email.toLowerCase()}`;
-}
-function historyKey(email) {
-  return `dhanvantri_history_${email.toLowerCase()}`;
-}
+const getActiveEmail = () => localStorage.getItem(ACTIVE_USER_KEY) || "";
+const profileKey = (email) => `dhanvantri_profile_${email.toLowerCase()}`;
+const historyKey = (email) => `dhanvantri_history_${email.toLowerCase()}`;
 
 function renderProfileState() {
   const email = getActiveEmail();
@@ -302,7 +454,6 @@ function renderProfileState() {
   document.getElementById("profAllergies").value = prof.allergies || "";
   document.getElementById("profMeds").value = prof.meds || "";
   document.getElementById("profEmergency").value = prof.emergency || "";
-
   renderHistory(email);
 }
 
@@ -323,9 +474,7 @@ function renderHistory(email) {
       </div>
       ${item.notes ? `<div>${esc(item.notes)}</div>` : ""}
       ${item.fileName ? `<div class="muted" style="margin-top:4px;">Attached report: <code>${esc(item.fileName)}</code> (${esc(item.fileSize)})</div>` : ""}
-      <div class="actions">
-        <button type="button" data-del-idx="${idx}">Remove</button>
-      </div>
+      <div class="actions"><button type="button" data-del-idx="${idx}">Remove</button></div>
     </article>
   `).join("");
 }
@@ -337,12 +486,10 @@ document.getElementById("emailLoginForm")?.addEventListener("submit", (ev) => {
   localStorage.setItem(ACTIVE_USER_KEY, email);
   renderProfileState();
 });
-
 document.getElementById("logoutBtn")?.addEventListener("click", () => {
   localStorage.removeItem(ACTIVE_USER_KEY);
   renderProfileState();
 });
-
 document.getElementById("profileForm")?.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const email = getActiveEmail();
@@ -360,7 +507,6 @@ document.getElementById("profileForm")?.addEventListener("submit", (ev) => {
   document.getElementById("profileGreeting").textContent = prof.name ? `${prof.name}'s Health Profile` : "Patient Profile";
   document.getElementById("profileSaveMsg").textContent = "Saved locally.";
 });
-
 document.getElementById("historyForm")?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const email = getActiveEmail();
@@ -378,22 +524,15 @@ document.getElementById("historyForm")?.addEventListener("submit", async (ev) =>
   const items = JSON.parse(localStorage.getItem(historyKey(email)) || "[]");
   items.unshift(entry);
   localStorage.setItem(historyKey(email), JSON.stringify(items));
-
   if (file) {
     const db = await openQueueDB();
     db.transaction("uploads", "readwrite").objectStore("uploads").put({
-      id: `hist_${Date.now()}`,
-      name: file.name,
-      doctor: entry.doctor,
-      status: "done",
-      uploaded_at: new Date().toISOString(),
+      id: `hist_${Date.now()}`, name: file.name, doctor: entry.doctor, status: "done", uploaded_at: new Date().toISOString(),
     });
   }
-
   ev.target.reset();
   renderHistory(email);
 });
-
 document.getElementById("historyList")?.addEventListener("click", (ev) => {
   const btn = ev.target.closest("[data-del-idx]");
   if (!btn) return;
@@ -403,7 +542,6 @@ document.getElementById("historyList")?.addEventListener("click", (ev) => {
   localStorage.setItem(historyKey(email), JSON.stringify(items));
   renderHistory(email);
 });
-
 document.getElementById("sendToTriageBtn")?.addEventListener("click", () => {
   const email = getActiveEmail();
   const prof = JSON.parse(localStorage.getItem(profileKey(email)) || "{}");
@@ -418,4 +556,6 @@ document.getElementById("sendToTriageBtn")?.addEventListener("click", () => {
 });
 
 loadPlaces();
+loadMedicines();
 renderProfileState();
+updateAgentBadge();
