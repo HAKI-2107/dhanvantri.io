@@ -33,6 +33,14 @@ function googleMapsLink(p) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${pid}`;
 }
 
+function extractSafeReply(raw) {
+  if (typeof raw === "string") return raw.trim();
+  if (raw && typeof raw === "object") {
+    return String(raw.reply || raw.text || raw.message || raw.response || JSON.stringify(raw)).trim();
+  }
+  return "";
+}
+
 // ─── Tab Navigation ─────────────────────────────────────────────────
 function switchTab(tabName) {
   document.querySelectorAll(".tab").forEach((b) => {
@@ -144,7 +152,7 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
         }),
       });
       const data = await res.json();
-      summary = esc(data.reply || data.visionNotes || summary);
+      summary = esc(extractSafeReply(data.reply || data.visionNotes) || summary);
     } catch {
       summary = "Stored locally. Vision AI is temporarily unreachable—please consult a clinician.";
     }
@@ -392,15 +400,17 @@ window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(user
     if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
     const data = await res.json();
 
+    const safeReply = extractSafeReply(data.reply) || "I'm here with you—could you tell me a bit more about how you're feeling?";
+
     cfHistory.push({ role: "user", content: userText || "[Image uploaded]" });
-    cfHistory.push({ role: "assistant", content: data.reply || "" });
+    cfHistory.push({ role: "assistant", content: safeReply });
 
     if (data.action) executeAppAction(data.action);
 
-    return data.reply || "I'm here with you—could you tell me a bit more about how you're feeling?";
+    return safeReply;
   } catch (err) {
     console.error("Dhanvantri Agent error:", err);
-    return "I'm having a brief connection issue reaching the AI assistant. If you have urgent symptoms (chest pain, trouble breathing, heavy bleeding, or high fever), please call **112** or **108** immediately.";
+    return "I'm having a brief connection issue reaching the AI assistant. If you have urgent symptoms (chest pain, trouble breathing, heavy bleeding, or high fever), please call 112 or 108 immediately.";
   }
 };
 
@@ -438,7 +448,6 @@ document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
   }
 });
 
-// Auto-switch to tab if URL hash matches (e.g. #assistant)
 const initialHash = window.location.hash.replace("#", "");
 if (initialHash && document.getElementById(`panel-${initialHash}`)) {
   switchTab(initialHash);
