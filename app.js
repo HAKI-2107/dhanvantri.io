@@ -319,7 +319,7 @@ async function loadMedicines() {
   const list = document.getElementById("medList");
   if (!meta || !list) return;
 
-  const candidates = ["data/medicines_india.json", "medicines_india.json", "data/medicines_india.json"];
+  const candidates = ["data/medicines_india.json", "medicines_india.json", "data/medicines.json"];
   let loadedFrom = null;
 
   for (const path of candidates) {
@@ -352,10 +352,10 @@ function renderMedicines() {
   const typeFilter = (document.getElementById("medTypeFilter")?.value || "all").toLowerCase();
 
   const filtered = allMedicines.filter((m) => {
-    const mType = String(m.type || "").toLowerCase();
+    const mType = String(m.type || m.form || "").toLowerCase();
     if (typeFilter !== "all" && mType !== typeFilter) return false;
     if (!q) return true;
-    const hay = `${m.name || ""} ${m.short_composition1 || ""} ${m.short_composition2 || ""} ${m.use0 || ""} ${m.manufacturer_name || ""}`.toLowerCase();
+    const hay = `${m.brand_india || m.name || ""} ${m.generic_name || ""} ${m.manufacturer || ""} ${m.where_used || ""} ${m.form || ""} ${m.schedule || ""}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -378,15 +378,15 @@ function renderMedicines() {
       .map(
         (m) => `
       <article class="place-card">
-        <h3>${esc(m.name || "Unnamed medicine")}</h3>
+        <h3>${esc(m.brand_india || m.name || "Unnamed medicine")}</h3>
         <div class="badges">
-          ${m.type ? `<span class="badge osm">${esc(m.type)}</span>` : ""}
-          ${m.price != null ? `<span class="badge govt">₹${esc(m.price)}</span>` : ""}
+          ${m.form ? `<span class="badge osm">${esc(m.form)}</span>` : ""}
+          ${m.schedule ? `<span class="badge govt">${esc(m.schedule)}</span>` : ""}
+          ${m.india_only ? `<span class="badge">India</span>` : ""}
         </div>
-        <div><strong>Composition:</strong> ${esc([m.short_composition1, m.short_composition2].filter(Boolean).join(" + ") || "Not listed")}</div>
-        <div><strong>Manufacturer:</strong> ${esc(m.manufacturer_name || "Not listed")}</div>
-        ${m.substitute0 ? `<div><strong>Substitute:</strong> ${esc(m.substitute0)}</div>` : ""}
-        ${m.use0 ? `<div><strong>Use:</strong> ${esc(m.use0)}</div>` : ""}
+        <div><strong>Composition:</strong> ${esc(m.generic_name || "Not listed")}</div>
+        <div><strong>Manufacturer:</strong> ${esc(m.manufacturer || "Not listed")}</div>
+        ${m.where_used ? `<div><strong>Use:</strong> ${esc(m.where_used)}</div>` : ""}
       </article>`
       )
       .join("") || `<p class="muted">No matching medicines found.</p>`;
