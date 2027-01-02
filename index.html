@@ -9,17 +9,14 @@
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
   />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
-  <!-- Hovering Left Sidebar (Vector SVG Icons) -->
+  <!-- Hovering Left Sidebar (Vector SVG Icons + Dhanvantri Logo) -->
   <aside class="sidebar" aria-label="Primary Navigation">
     <div class="sb-brand">
       <span class="sb-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
-          <path d="M12 8v8M8 12h8"/>
-        </svg>
+        <img src="assets/dhanvantri-logo.png" alt="Dhanvantri logo" class="dhanvantri-logo" />
       </span>
       <span class="sb-label">Dhanvantri</span>
     </div>
@@ -133,8 +130,8 @@
   <!-- Top Helpline Bar -->
   <header class="topbar">
     <div class="brand">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <span>Dhanvantri · Accessible Care Hub &amp; Helpline (Hyderabad)</span>
+      <img src="assets/dhanvantri-logo.png" alt="Dhanvantri logo" class="dhanvantri-logo" />
+      <span>Dhanvantri · Accessible Care Hub &amp; Helpline</span>
     </div>
     <nav class="sos-bar" aria-label="Emergency helplines">
       <a class="sos" href="tel:112">Emergency 112</a>
@@ -402,7 +399,7 @@
             </svg>
             Speak to Dhanvantri
           </button>
-          <button id="startVideoCallBtn" class="route-btn" type="button" style="background:#0c2d48;padding:9px 14px;">
+          <button id="startVideoCallBtn" class="route-btn" type="button" style="padding:9px 14px;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="23 7 16 12 23 17 23 7"/>
               <rect x="1" y="5" width="15" height="14" rx="2"/>
@@ -444,8 +441,8 @@
   <div id="authGate" class="auth-overlay">
     <div class="auth-card">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-        <span class="brand-dot"></span>
-        <strong style="font-size:1.15rem;color:#0c2d48;">Dhanvantri · Patient Portal</strong>
+        <img src="assets/dhanvantri-logo.png" alt="Dhanvantri logo" class="dhanvantri-logo" />
+        <strong style="font-size:1.15rem;color:#0f8a6e;">Dhanvantri · Patient Portal</strong>
       </div>
       <p class="muted">Sign in to access your Dashboard &amp; Health Chart, or enroll as a new patient.</p>
       <div class="auth-switch">
