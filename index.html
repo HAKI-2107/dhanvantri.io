@@ -9,7 +9,7 @@
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
   />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -53,7 +53,7 @@
       <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
     </div>
 
-    <!-- 1. Dashboard -->
+    <!-- 1. Dashboard (Key Hub) -->
     <section id="panel-dashboard" class="panel active">
       <div class="card">
         <h2>Overview</h2>
@@ -99,7 +99,7 @@
     <section id="panel-explorer" class="panel">
       <div class="card">
         <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
-        <p class="muted" id="snapshotMeta">Loading verified snapshot from <code>data/places.json</code>...</p>
+        <p class="muted" id="snapshotMeta">Loading verified records from live Cloudflare D1 (<code>dhanvantri-facilities</code>)...</p>
         <div class="filters">
           <select id="categoryFilter" aria-label="Category filter">
             <option value="all">All categories</option>
@@ -218,9 +218,10 @@
         <h2>Section 4 Real-World Data Provenance</h2>
         <p class="muted">Zero fabricated rows, mock stock inventories, or cached Google Places display text are stored in this repository.</p>
         <ul>
-          <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored locally in <code>data/places.json</code> with exact element URLs and ISO fetch timestamps.</li>
-          <li><strong>Telangana DME &amp; DCA Official Records:</strong> Registered clinical establishments (<a href="https://dme.telangana.gov.in/open_record.php?ID=139" target="_blank" rel="noopener">DME ID 139</a>), Jeevandhara hospital pharmacies (<a href="https://dca.telangana.gov.in/" target="_blank" rel="noopener">DCA</a>), and direct drug-licence verification via <a href="https://odls.telangana.gov.in/ThirdPartypublicview.aspx" target="_blank" rel="noopener">Telangana DCA ODLS</a>.</li>
+          <li><strong>OpenStreetMap Overpass API:</strong> 2,054 Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored in Cloudflare D1 (<code>dhanvantri-facilities</code>).</li>
+          <li><strong>Telangana DME &amp; DCA Official Records:</strong> 320 official records (284 recognised hospitals + 36 Jeevandhara hospital pharmacies) stored in <code>dhanvantri-facilities</code> with direct drug-licence verification links.</li>
           <li><strong>Extensive A–Z Medicines Dataset of India (Kaggle):</strong> 260,000+ active Indian medicine records hosted in Cloudflare D1 (<code>dhanvantri-meds</code>) and queried live via <code>GET /medicines</code>.</li>
+          <li><strong>Patient Profiles &amp; Health Reports:</strong> Stored per signed-in patient in Cloudflare D1 (<code>patients</code> and <code>patient_reports</code> tables) with SHA-256 password hashing.</li>
           <li><strong>Google Maps outbound links:</strong> Used only as live navigation and rating URLs; Google Places display text is never saved to Git.</li>
           <li><strong>Unreported stock, ratings &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a verified source.</li>
         </ul>
@@ -232,10 +233,124 @@
     Built individually for JARVIS Build Hackathon 2026 (IIT Madras BS · JARVIS Society). Triage outputs support care navigation and never replace a licensed physician.
   </footer>
 
+  <!-- Full-Screen Login / New Patient Enrollment Gate -->
+  <div id="authGate" class="auth-overlay">
+    <div class="auth-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <span class="brand-dot"></span>
+        <strong style="font-size:1.15rem;color:var(--brand);">Dhanvantri · Patient Portal</strong>
+      </div>
+      <p class="muted">Sign in to access your Dashboard &amp; Health Chart, or enroll as a new patient.</p>
+
+      <div class="auth-switch">
+        <button id="showLoginBtn" class="active" type="button">Login</button>
+        <button id="showSignupBtn" type="button">New Patient Enrollment</button>
+      </div>
+
+      <form id="loginForm">
+        <label>Email <input id="loginEmail" type="email" required placeholder="patient@example.com" /></label>
+        <label>Password <input id="loginPassword" type="password" required placeholder="Enter password" /></label>
+        <button class="primary" type="submit" style="width:100%;">Login to Dashboard</button>
+      </form>
+
+      <form id="signupForm" style="display:none;">
+        <div class="row">
+          <label>Full Name * <input id="suName" type="text" required /></label>
+          <label>Email * <input id="suEmail" type="email" required /></label>
+        </div>
+        <div class="row">
+          <label>Password * <input id="suPass" type="password" minlength="4" required /></label>
+          <label>Phone <input id="suPhone" type="tel" placeholder="+91 ..." /></label>
+        </div>
+        <div class="row">
+          <label>Date of Birth <input id="suDob" type="date" /></label>
+          <label>Age <input id="suAge" type="number" min="0" max="120" /></label>
+          <label>Gender
+            <select id="suGender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
+          </label>
+          <label>Blood Group
+            <select id="suBlood"><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Height (cm) <input id="suHeight" type="number" step="0.1" /></label>
+          <label>Weight (kg) <input id="suWeight" type="number" step="0.1" /></label>
+        </div>
+        <label>Address <input id="suAddress" type="text" placeholder="Full residential address" /></label>
+        <div class="row">
+          <label>Emergency Contact Name <input id="suEcName" type="text" /></label>
+          <label>Emergency Contact Phone <input id="suEcPhone" type="tel" /></label>
+        </div>
+        <label>Allergies <input id="suAllergies" type="text" placeholder="Drug, food, or environmental allergies" /></label>
+        <label>Chronic Conditions <input id="suChronic" type="text" placeholder="e.g. Diabetes, Hypertension, Asthma" /></label>
+        <label>Current Medications <input id="suMeds" type="text" /></label>
+        <label>Medical History / Past Surgeries <input id="suHistory" type="text" /></label>
+        <button class="primary" type="submit" style="width:100%;">Complete Enrollment &amp; Open Dashboard</button>
+      </form>
+      <div id="authMsg" class="callout" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Bottom-Left Corner Profile Pill -->
+  <button id="profileFab" class="profile-fab hidden" type="button">
+    <span id="fabAvatar" class="avatar-fallback">P</span>
+    <span id="fabName">Patient</span>
+  </button>
+
+  <!-- Slide-Out Profile & Health Chart Drawer -->
+  <aside id="profileDrawer" class="drawer" aria-label="Patient Profile">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;">My Health Profile</h2>
+      <button id="closeDrawerBtn" type="button">Close</button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      <img id="drawerPhoto" alt="Profile photo" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid var(--line);display:none;" />
+      <div style="flex:1;">
+        <label style="margin:0;">Upload Profile Photo
+          <input id="photoUpload" type="file" accept="image/*" />
+        </label>
+      </div>
+    </div>
+
+    <div class="callout" id="healthChartBox" style="margin-bottom:14px;">
+      <strong>Health Chart Summary:</strong> <span id="bmiText">Add height &amp; weight to calculate BMI.</span>
+      <div class="bmi-bar"><div id="bmiMarker" class="bmi-marker" style="left:50%;display:none;"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--muted);">
+        <span>Underweight</span><span>Normal</span><span>Overweight</span><span>Obese</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <label>Age <input id="pfAge" type="number" /></label>
+      <label>Height (cm) <input id="pfHeight" type="number" step="0.1" /></label>
+      <label>Weight (kg) <input id="pfWeight" type="number" step="0.1" /></label>
+    </div>
+    <div class="row">
+      <label>Blood Group <input id="pfBlood" type="text" /></label>
+      <label>Phone <input id="pfPhone" type="tel" /></label>
+    </div>
+    <label>Allergies <input id="pfAllergies" type="text" /></label>
+    <label>Chronic Conditions <input id="pfChronic" type="text" /></label>
+    <label>Current Medications <input id="pfMeds" type="text" /></label>
+    <label>Medical History <input id="pfHistory" type="text" /></label>
+    <button id="saveProfileBtn" class="primary" type="button" style="width:100%;">Save Profile to Database</button>
+    <div id="profileMsg" class="muted" style="margin-top:6px;"></div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
+    <h3 style="margin:0 0 6px;">Medical Reports (PDF / Images)</h3>
+    <input id="reportTitle" type="text" placeholder="Report title (e.g. Blood Test Jan 2027)" />
+    <input id="reportFile" type="file" accept=".pdf,image/*" style="margin-top:6px;" />
+    <button id="uploadReportBtn" class="primary" type="button" style="width:100%;margin-top:8px;">Upload Report to Database</button>
+    <div id="reportsList" style="margin-top:8px;"></div>
+
+    <button id="logoutBtn" type="button" style="width:100%;margin-top:18px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">Logout</button>
+  </aside>
+
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

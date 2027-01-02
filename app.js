@@ -44,6 +44,15 @@ function googleMapsLink(p) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${pid}`;
 }
 
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 // ─── Multi-Page Hash Router ─────────────────────────────────────────
 function switchTab(tabName) {
   if (!document.getElementById(`panel-${tabName}`)) tabName = "dashboard";
@@ -110,15 +119,6 @@ function openQueueDB() {
   });
 }
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 document.getElementById("processBtn")?.addEventListener("click", async () => {
   const file = document.getElementById("mediaInput")?.files?.[0];
   const out = document.getElementById("processorOut");
@@ -155,7 +155,7 @@ document.getElementById("processBtn")?.addEventListener("click", async () => {
   if (file.type.startsWith("image/")) {
     try {
       out.innerHTML = `<strong>Analyzing image with Dhanvantri Vision AI...</strong>`;
-      const imageBase64 = await fileToBase64(file);
+      const imageBase64 = await fileToDataUrl(file);
       const res = await fetch(WORKER_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -201,7 +201,7 @@ async function loadPlaces() {
     const total = s.total ?? allPlaces.length;
     const govtCount =
       s.govt ?? allPlaces.filter((p) => p.source_kind === "telangana_govt").length;
-    const osmCount = s.osm ?? (total - govtCount);
+    const osmCount = s.osm ?? total - govtCount;
     const wcCount =
       s.wc ?? allPlaces.filter((p) => ["yes", "designated"].includes(p.wheelchair)).length;
 
@@ -246,8 +246,9 @@ function renderPlaces() {
       !`${p.name} ${p.address || ""} ${p.registration_no || ""} ${p.phone || ""}`
         .toLowerCase()
         .includes(q)
-    )
+    ) {
       return false;
+    }
     return true;
   });
 
@@ -496,7 +497,7 @@ window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(
   let imageBase64 = null;
   const file = fileInputEl?.files?.[0];
   if (file && file.type.startsWith("image/")) {
-    imageBase64 = await fileToBase64(file);
+    imageBase64 = await fileToDataUrl(file);
   }
 
   try {
@@ -564,9 +565,271 @@ document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
   }
 });
 
+// ─── 7. Patient Auth, Bottom-Left Profile Drawer & Health Chart ─────
+let authToken = localStorage.getItem("dhanvantri_token") || "";
+let currentPatient = null;
+
+function updateHealthChart(heightCm, weightKg) {
+  const txt = document.getElementById("bmiText");
+  const marker = document.getElementById("bmiMarker");
+  const h = parseFloat(heightCm);
+  const w = parseFloat(weightKg);
+  if (!h || !w || h <= 0) {
+    if (txt) txt.textContent = "Add height & weight to calculate BMI.";
+    if (marker) marker.style.display = "none";
+    return;
+  }
+  const bmi = w / ((h / 100) ** 2);
+  let cat = "Normal";
+  if (bmi < 18.5) cat = "Underweight";
+  else if (bmi >= 30) cat = "Obese";
+  else if (bmi >= 25) cat = "Overweight";
+  if (txt) txt.innerHTML = `BMI <strong>${bmi.toFixed(1)}</strong> (${cat}) · ${h} cm / ${w} kg`;
+  if (marker) {
+    const pct = Math.min(Math.max(((bmi - 14) / 26) * 100, 2), 98);
+    marker.style.left = `${pct}%`;
+    marker.style.display = "block";
+  }
+}
+
+function renderPatientUI(patient, reports = []) {
+  currentPatient = patient;
+  const gate = document.getElementById("authGate");
+  const fab = document.getElementById("profileFab");
+  if (!patient) {
+    gate?.classList.remove("hidden");
+    fab?.classList.add("hidden");
+    return;
+  }
+  gate?.classList.add("hidden");
+  fab?.classList.remove("hidden");
+  switchTab("dashboard");
+
+  const fabName = document.getElementById("fabName");
+  if (fabName) fabName.textContent = patient.full_name || "Patient";
+
+  const fabAv = document.getElementById("fabAvatar");
+  const dPhoto = document.getElementById("drawerPhoto");
+  if (patient.photo_base64) {
+    if (fabAv) {
+      fabAv.outerHTML = `<img id="fabAvatar" src="${patient.photo_base64}" alt="Avatar" />`;
+    }
+    if (dPhoto) {
+      dPhoto.src = patient.photo_base64;
+      dPhoto.style.display = "block";
+    }
+  } else if (fabAv) {
+    fabAv.outerHTML = `<span id="fabAvatar" class="avatar-fallback">${esc((patient.full_name || "P").charAt(0).toUpperCase())}</span>`;
+    if (dPhoto) dPhoto.style.display = "none";
+  }
+
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v ?? "";
+  };
+  setVal("pfAge", patient.age);
+  setVal("pfHeight", patient.height_cm);
+  setVal("pfWeight", patient.weight_kg);
+  setVal("pfBlood", patient.blood_group);
+  setVal("pfPhone", patient.phone);
+  setVal("pfAllergies", patient.allergies);
+  setVal("pfChronic", patient.chronic_conditions);
+  setVal("pfMeds", patient.current_medications);
+  setVal("pfHistory", patient.medical_history);
+  updateHealthChart(patient.height_cm, patient.weight_kg);
+
+  const rList = document.getElementById("reportsList");
+  if (rList) {
+    rList.innerHTML =
+      reports
+        .map(
+          (r) =>
+            `<div class="report-item"><span><strong>${esc(r.title)}</strong></span>` +
+            (r.file_base64
+              ? `<a href="${r.file_base64}" download="${esc(r.title)}">View/Download</a>`
+              : "") +
+            `</div>`
+        )
+        .join("") || `<div class="muted">No reports uploaded yet.</div>`;
+  }
+}
+
+document.getElementById("showLoginBtn")?.addEventListener("click", () => {
+  document.getElementById("loginForm").style.display = "block";
+  document.getElementById("signupForm").style.display = "none";
+  document.getElementById("showLoginBtn").classList.add("active");
+  document.getElementById("showSignupBtn").classList.remove("active");
+});
+
+document.getElementById("showSignupBtn")?.addEventListener("click", () => {
+  document.getElementById("loginForm").style.display = "none";
+  document.getElementById("signupForm").style.display = "block";
+  document.getElementById("showSignupBtn").classList.add("active");
+  document.getElementById("showLoginBtn").classList.remove("active");
+});
+
+document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch(`${WORKER_URL}auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: document.getElementById("loginEmail").value,
+      password: document.getElementById("loginPassword").value,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const m = document.getElementById("authMsg");
+    if (m) {
+      m.style.display = "block";
+      m.textContent = data.error || "Login failed";
+    }
+    return;
+  }
+  authToken = data.token;
+  localStorage.setItem("dhanvantri_token", authToken);
+  renderPatientUI(data.patient, []);
+  loadProfileFromDB();
+});
+
+document.getElementById("signupForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    full_name: document.getElementById("suName").value,
+    email: document.getElementById("suEmail").value,
+    password: document.getElementById("suPass").value,
+    phone: document.getElementById("suPhone").value,
+    dob: document.getElementById("suDob").value,
+    age: document.getElementById("suAge").value,
+    gender: document.getElementById("suGender").value,
+    blood_group: document.getElementById("suBlood").value,
+    height_cm: document.getElementById("suHeight").value,
+    weight_kg: document.getElementById("suWeight").value,
+    address: document.getElementById("suAddress").value,
+    emergency_contact_name: document.getElementById("suEcName").value,
+    emergency_contact_phone: document.getElementById("suEcPhone").value,
+    allergies: document.getElementById("suAllergies").value,
+    chronic_conditions: document.getElementById("suChronic").value,
+    current_medications: document.getElementById("suMeds").value,
+    medical_history: document.getElementById("suHistory").value,
+  };
+  const res = await fetch(`${WORKER_URL}auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const m = document.getElementById("authMsg");
+    if (m) {
+      m.style.display = "block";
+      m.textContent = data.error || "Enrollment failed";
+    }
+    return;
+  }
+  authToken = data.token;
+  localStorage.setItem("dhanvantri_token", authToken);
+  renderPatientUI(data.patient, []);
+});
+
+async function loadProfileFromDB() {
+  if (!authToken) {
+    renderPatientUI(null);
+    return;
+  }
+  try {
+    const res = await fetch(`${WORKER_URL}profile`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    if (!res.ok) {
+      localStorage.removeItem("dhanvantri_token");
+      authToken = "";
+      renderPatientUI(null);
+      return;
+    }
+    const data = await res.json();
+    renderPatientUI(data.patient, data.reports || []);
+  } catch (err) {
+    console.error("Profile load error:", err);
+  }
+}
+
+document.getElementById("profileFab")?.addEventListener("click", () => {
+  document.getElementById("profileDrawer")?.classList.add("open");
+});
+document.getElementById("closeDrawerBtn")?.addEventListener("click", () => {
+  document.getElementById("profileDrawer")?.classList.remove("open");
+});
+
+document.getElementById("saveProfileBtn")?.addEventListener("click", async () => {
+  let photo = currentPatient?.photo_base64 || null;
+  const pFile = document.getElementById("photoUpload")?.files?.[0];
+  if (pFile) photo = await fileToDataUrl(pFile);
+
+  const res = await fetch(`${WORKER_URL}profile`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authToken}`,
+    },
+    body: JSON.stringify({
+      age: document.getElementById("pfAge").value,
+      height_cm: document.getElementById("pfHeight").value,
+      weight_kg: document.getElementById("pfWeight").value,
+      blood_group: document.getElementById("pfBlood").value,
+      phone: document.getElementById("pfPhone").value,
+      allergies: document.getElementById("pfAllergies").value,
+      chronic_conditions: document.getElementById("pfChronic").value,
+      current_medications: document.getElementById("pfMeds").value,
+      medical_history: document.getElementById("pfHistory").value,
+      photo_base64: photo,
+    }),
+  });
+  if (res.ok) {
+    const data = await res.json();
+    renderPatientUI(data.patient);
+    const msg = document.getElementById("profileMsg");
+    if (msg) msg.textContent = "Saved to D1 database!";
+    loadProfileFromDB();
+  }
+});
+
+document.getElementById("uploadReportBtn")?.addEventListener("click", async () => {
+  const file = document.getElementById("reportFile")?.files?.[0];
+  if (!file) return;
+  if (file.size > 1.5 * 1024 * 1024) {
+    alert("Please keep report files under 1.5 MB for D1 storage.");
+    return;
+  }
+  const b64 = await fileToDataUrl(file);
+  const title = document.getElementById("reportTitle").value.trim() || file.name;
+  const res = await fetch(`${WORKER_URL}profile/reports`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authToken}`,
+    },
+    body: JSON.stringify({ title, file_type: file.type, file_base64: b64 }),
+  });
+  if (res.ok) {
+    document.getElementById("reportTitle").value = "";
+    document.getElementById("reportFile").value = "";
+    loadProfileFromDB();
+  }
+});
+
+document.getElementById("logoutBtn")?.addEventListener("click", () => {
+  localStorage.removeItem("dhanvantri_token");
+  authToken = "";
+  document.getElementById("profileDrawer")?.classList.remove("open");
+  renderPatientUI(null);
+});
+
 // Start on hash page if valid, otherwise Dashboard
 const initialHash = window.location.hash.replace("#", "") || "dashboard";
 switchTab(initialHash);
 
 loadPlaces();
 searchMedicinesFromDB();
+loadProfileFromDB();
