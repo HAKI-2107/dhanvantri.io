@@ -468,3 +468,27 @@ footer {
   font-size: 0.82rem;
   color: var(--muted);
 }
+
+.sb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.sb-icon svg {
+  display: block;
+}
+.orb-badge {
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  background: rgba(12, 45, 72, 0.85);
+  color: #e2e8f0;
+  border: 1px solid rgba(45, 212, 191, 0.4);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
