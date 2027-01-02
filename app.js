@@ -1,18 +1,32 @@
 const WORKER_URL = "https://dhanvantri-agent.krishnaindeevar123.workers.dev/";
 let cfHistory = [];
+let allPlaces = [];
+let userPos = [17.385, 78.4867];
+let routeLayer = null;
+let medDebounce = null;
+let authToken = localStorage.getItem("dhanvantri_token") || "";
+let currentPatient = null;
+
+// ─── Dark Mode ──────────────────────────────────────────────────────
+if (localStorage.getItem("dhanvantri_dark") === "1") {
+  document.body.classList.add("dark");
+}
+document.getElementById("darkModeBtn")?.addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  localStorage.setItem(
+    "dhanvantri_dark",
+    document.body.classList.contains("dark") ? "1" : "0"
+  );
+});
 
 // ─── Map Setup ──────────────────────────────────────────────────────
-const map = L.map("map").setView([17.385, 78.4867], 12);
+const map = L.map("map").setView(userPos, 12);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors",
 }).addTo(map);
-
-let allPlaces = [];
-let userPos = [17.385, 78.4867];
 const markersLayer = L.layerGroup().addTo(map);
-let routeLayer = null;
-let medDebounce = null;
 
+// ─── Helpers ────────────────────────────────────────────────────────
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;",
@@ -21,6 +35,22 @@ function esc(value) {
     '"': "&quot;",
     "'": "&#39;",
   }[ch]));
+}
+
+function authHeaders() {
+  return {
+    "Content-Type": "application/json",
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+  };
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 function extractSafeReply(raw) {
@@ -38,26 +68,14 @@ function googleMapsLink(p) {
     p.lat != null && p.lng != null
       ? `${p.lat},${p.lng}`
       : `${p.name}, ${p.address || "Hyderabad"}`;
-  const pid = p.google_place_id
-    ? `&destination_place_id=${encodeURIComponent(p.google_place_id)}`
-    : "";
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${pid}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
 }
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// ─── Multi-Page Hash Router ─────────────────────────────────────────
+// ─── Hovering Left Sidebar Navigation ───────────────────────────────
 function switchTab(tabName) {
   if (!document.getElementById(`panel-${tabName}`)) tabName = "dashboard";
 
-  document.querySelectorAll(".tab").forEach((b) => {
+  document.querySelectorAll(".sb-btn[data-tab]").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tabName);
   });
   document.querySelectorAll(".panel").forEach((p) => {
@@ -67,13 +85,13 @@ function switchTab(tabName) {
   if (window.location.hash !== `#${tabName}`) {
     history.replaceState(null, "", `#${tabName}`);
   }
-  if (tabName === "explorer") {
-    setTimeout(() => map.invalidateSize(), 150);
-  }
+  if (tabName === "explorer") setTimeout(() => map.invalidateSize(), 150);
+  if (tabName === "fitness") renderExercises();
+  if (tabName === "diet") renderFoods();
 }
 window.switchTab = switchTab;
 
-document.querySelectorAll(".tab").forEach((btn) => {
+document.querySelectorAll(".sb-btn[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
@@ -82,113 +100,7 @@ window.addEventListener("hashchange", () => {
   switchTab(next);
 });
 
-// ─── 1. Severity & First-Aid Escalation ─────────────────────────────
-document.getElementById("evalBtn")?.addEventListener("click", () => {
-  const score = Number(document.getElementById("severityScore")?.value || 0);
-  const temp = parseFloat(document.getElementById("tempF")?.value);
-  const flags = [...document.querySelectorAll(".redflag:checked")].map((el) => el.value);
-  const pills = document.getElementById("currentPills")?.value.trim() || "None entered";
-  const out = document.getElementById("triageOut");
-  if (!out) return;
-
-  if (flags.length > 0 || score >= 8 || (!Number.isNaN(temp) && temp >= 103)) {
-    out.className = "callout urgent";
-    out.innerHTML =
-      `<strong>High-priority escalation:</strong> Call <strong>112</strong> or <strong>108</strong> or go to the nearest hospital emergency department immediately.<br>` +
-      `Triggered by: ${esc(flags.join(", ") || `Severity ${score}/10` + (temp >= 103 ? `, Temp ${temp}°F` : ""))}.<br>` +
-      `<strong>First-aid precautions while arranging help:</strong> Sit or lie down safely, keep airway clear, apply firm direct pressure with clean cloth for active bleeding, do not take extra unprescribed doses, and carry your pill list (${esc(pills)}).`;
-  } else if (score >= 5 || (!Number.isNaN(temp) && temp >= 100.4)) {
-    out.className = "callout warn";
-    out.innerHTML =
-      `<strong>Prompt doctor / diagnostic visit advised:</strong> Book an in-person review today at a nearby hospital, clinic, or diagnostic lab.<br>` +
-      `<strong>Supportive precautions:</strong> Rest, sip oral fluids, keep track of temperature and symptom timing, and bring your current pills (${esc(pills)}) without altering prescribed doses on your own.`;
-  } else {
-    out.className = "callout";
-    out.innerHTML =
-      `<strong>Routine monitoring:</strong> No selected red flags crossed escalation thresholds. Rest, stay hydrated, continue only already-prescribed pills (${esc(pills)}), and escalate to a doctor if symptoms worsen.`;
-  }
-});
-
-// ─── 2. IndexedDB Queue & Diagnostic Report Processor ───────────────
-function openQueueDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open("jarvis_care_hub", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("uploads", { keyPath: "id" });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-document.getElementById("processBtn")?.addEventListener("click", async () => {
-  const file = document.getElementById("mediaInput")?.files?.[0];
-  const out = document.getElementById("processorOut");
-  if (!out) return;
-  if (!file) {
-    out.textContent = "Select a real image, video, or diagnostic report first.";
-    return;
-  }
-
-  const record = {
-    id: `upl_${Date.now()}`,
-    name: file.name,
-    type: file.type || "application/octet-stream",
-    size: file.size,
-    status: "queued",
-    uploaded_at: new Date().toISOString(),
-  };
-
-  const db = await openQueueDB();
-  const put = (obj) =>
-    new Promise((res) => {
-      const tx = db.transaction("uploads", "readwrite");
-      tx.objectStore("uploads").put(obj);
-      tx.oncomplete = res;
-    });
-
-  await put(record);
-  record.status = "processing";
-  await put(record);
-
-  let summary =
-    "Stored locally in IndexedDB. Attach a doctor consultation to interpret findings.";
-
-  if (file.type.startsWith("image/")) {
-    try {
-      out.innerHTML = `<strong>Analyzing image with Dhanvantri Vision AI...</strong>`;
-      const imageBase64 = await fileToDataUrl(file);
-      const res = await fetch(WORKER_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message:
-            "Please review this uploaded health image or report objectively and empathetically.",
-          imageBase64,
-          history: [],
-          appState: getAppState(),
-        }),
-      });
-      const data = await res.json();
-      summary = esc(extractSafeReply(data.reply || data.visionNotes) || summary);
-    } catch {
-      summary =
-        "Stored locally. Vision AI is temporarily unreachable—please consult a clinician.";
-    }
-  } else if (file.type.startsWith("text/") || /\.(txt|csv)$/i.test(file.name)) {
-    const text = await file.text();
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 8);
-    summary = lines.length
-      ? `Parsed ${lines.length} report line(s): ${lines.map(esc).join(" | ")}`
-      : "Uploaded text report is empty.";
-  }
-
-  record.status = "done";
-  record.processed_at = new Date().toISOString();
-  await put(record);
-
-  out.innerHTML = `<strong>Job ${esc(record.id)}</strong> — status: <code>${record.status}</code> (${esc(file.name)}, ${Math.round(file.size / 1024)} KB)<br>${summary}`;
-});
-
-// ─── 3. Hyderabad Facilities — Live Cloudflare D1 (FACILITIES_DB) ────
+// ─── 1. Hyderabad Facilities, Wheelchair & Ambulance Verification ─────
 async function loadPlaces() {
   try {
     const res = await fetch(`${WORKER_URL}facilities?limit=1000`);
@@ -199,11 +111,9 @@ async function loadPlaces() {
 
     const s = data.stats || {};
     const total = s.total ?? allPlaces.length;
-    const govtCount =
-      s.govt ?? allPlaces.filter((p) => p.source_kind === "telangana_govt").length;
+    const govtCount = s.govt ?? allPlaces.filter((p) => p.source_kind === "telangana_govt").length;
     const osmCount = s.osm ?? total - govtCount;
-    const wcCount =
-      s.wc ?? allPlaces.filter((p) => ["yes", "designated"].includes(p.wheelchair)).length;
+    const wcCount = s.wc ?? allPlaces.filter((p) => ["yes", "designated"].includes(p.wheelchair)).length;
 
     const setText = (id, val) => {
       const el = document.getElementById(id);
@@ -213,20 +123,17 @@ async function loadPlaces() {
     setText("kpiGovt", govtCount);
     setText("kpiOsm", osmCount);
     setText("kpiWc", wcCount);
-
     setText(
       "snapshotMeta",
       `Loaded ${allPlaces.length} of ${total} verified records from live Cloudflare D1 (dhanvantri-facilities).`
     );
     setText(
       "dashMeta",
-      `${total} Hyderabad care records in D1 (${osmCount} OpenStreetMap, ${govtCount} Telangana Govt, ${wcCount} tagged wheelchair accessible). Select any page below or ask the AI Care Agent to take you there.`
+      `${total} Hyderabad care records live (${osmCount} OpenStreetMap, ${govtCount} Telangana Govt, ${wcCount} verified wheelchair accessible).`
     );
     renderPlaces();
   } catch (err) {
-    console.error("Failed to load facilities from D1:", err);
-    const meta = document.getElementById("snapshotMeta");
-    if (meta) meta.textContent = `Could not reach facilities D1 endpoint (${err.message}).`;
+    console.error("Failed to load facilities:", err);
   }
 }
 
@@ -273,15 +180,6 @@ function renderPlaces() {
       .slice(0, 60)
       .map((p) => {
         const isGovt = p.source_kind === "telangana_govt";
-        const routeBtn =
-          p.lat != null && p.lng != null
-            ? `<button type="button" class="route-btn" onclick="routeTo(${p.lat}, ${p.lng}, '${esc(p.name)}')">Shortest Route</button>`
-            : "";
-
-        const phoneText = p.phone
-          ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`
-          : `<em>Not listed</em>`;
-
         return `
           <article class="place-card">
             <h3>${esc(p.name)}</h3>
@@ -290,42 +188,56 @@ function renderPlaces() {
               <span class="badge ${isGovt ? "govt" : "osm"}">${isGovt ? "Telangana Govt" : "OpenStreetMap"}</span>
             </div>
             <div><strong>Address:</strong> ${esc(p.address || "Not listed")}</div>
-            <div><strong>Phone:</strong> ${phoneText}</div>
+            <div><strong>Phone:</strong> ${p.phone ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>` : "<em>Not listed</em>"}</div>
             ${p.registration_no ? `<div><strong>Reg. No:</strong> <code>${esc(p.registration_no)}</code></div>` : ""}
             <div>Wheelchair: <code>${esc(p.wheelchair || "Not reported")}</code> · Ramp: <code>${esc(p.ramp || "Not reported")}</code></div>
-            <div>Stock / Blood units: <em>Not reported</em></div>
             <div class="actions">
-              ${routeBtn}
-              <a href="${googleMapsLink(p)}" target="_blank" rel="noopener">Directions / Ratings</a>
-              ${p.phone ? `<a href="tel:${esc(p.phone)}">Call</a>` : ""}
-              ${p.verify_licence_url ? `<a href="${esc(p.verify_licence_url)}" target="_blank" rel="noopener">Verify Licence</a>` : ""}
+              ${p.lat != null ? `<button type="button" class="route-btn" onclick="routeTo(${p.lat}, ${p.lng}, '${esc(p.name)}')">Shortest Route</button>` : ""}
+              <button type="button" class="route-btn" style="background:#0f766e;" onclick="verifyFacility('${esc(p.id)}')">Verify Access</button>
+              <a href="${googleMapsLink(p)}" target="_blank" rel="noopener" class="route-btn" style="background:#1d4e78;">Directions</a>
+              <a href="tel:108" class="sos secondary" style="padding:5px 9px;font-size:0.78rem;">108 Ambulance</a>
             </div>
-          </article>
-        `;
+          </article>`;
       })
-      .join("") || `<p class="muted">No matching records in D1.</p>`;
+      .join("") || `<p class="muted">No matching records found.</p>`;
 }
 window.renderPlaces = renderPlaces;
+
+window.verifyFacility = async (id) => {
+  const wheelchair = prompt("Wheelchair accessible? Enter: yes / limited / no", "yes");
+  if (!wheelchair) return;
+  const ramp = prompt("Ramp available? Enter: yes / no", "yes");
+  const ambulance = prompt("Ambulance bay available? Enter: yes / no", "yes");
+  try {
+    const res = await fetch(`${WORKER_URL}facilities/verify`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ facility_id: id, wheelchair, ramp, ambulance }),
+    });
+    if (res.ok) {
+      alert("Accessibility verification saved to Cloudflare D1!");
+      loadPlaces();
+    }
+  } catch (err) {
+    alert("Could not save verification: " + err.message);
+  }
+};
 
 window.routeTo = async (lat, lng, name) => {
   const info = document.getElementById("routeInfo");
   if (info) info.textContent = `Calculating shortest road route to ${name}...`;
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${userPos[1]},${userPos[0]};${lng},${lat}?overview=full&geometries=geojson`;
-    const res = await fetch(url);
-    const data = await res.json();
+    const data = await (await fetch(url)).json();
     const route = data.routes?.[0];
-    if (!route) {
-      if (info) info.textContent = "Could not compute route right now.";
-      return;
-    }
+    if (!route) return;
     if (routeLayer) map.removeLayer(routeLayer);
     routeLayer = L.geoJSON(route.geometry, {
-      style: { color: "#0c2d48", weight: 5 },
+      style: { color: "#0f766e", weight: 5 },
     }).addTo(map);
     map.fitBounds(routeLayer.getBounds(), { padding: [24, 24] });
     if (info) {
-      info.innerHTML = `Shortest driving path to <strong>${esc(name)}</strong>: ${(route.distance / 1000).toFixed(2)} km (~${Math.round(route.duration / 60)} min).`;
+      info.innerHTML = `Shortest driving route to <strong>${esc(name)}</strong>: ${(route.distance / 1000).toFixed(2)} km (~${Math.round(route.duration / 60)} min).`;
     }
   } catch {
     if (info) info.textContent = "Routing service temporarily unavailable.";
@@ -343,7 +255,7 @@ document.getElementById("locateBtn")?.addEventListener("click", () => {
   document.getElementById(id)?.addEventListener("input", renderPlaces);
 });
 
-// ─── 4. Medicines (India) — Live Cloudflare D1 (MEDS_DB) ────────────
+// ─── 2. Medicines (India) — Live Cloudflare D1 (MEDS_DB) ────────────
 async function searchMedicinesFromDB() {
   const meta = document.getElementById("medMeta");
   const list = document.getElementById("medList");
@@ -352,30 +264,16 @@ async function searchMedicinesFromDB() {
   if (!meta || !list) return;
 
   meta.textContent = q
-    ? `Searching Cloudflare D1 medicines database for "${q}"...`
+    ? `Searching D1 medicines database for "${q}"...`
     : "Loading sample medicines from Cloudflare D1...";
 
   try {
-    const endpoint = `${WORKER_URL}medicines?q=${encodeURIComponent(q)}&form=${encodeURIComponent(form)}&limit=24`;
-    const res = await fetch(endpoint);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await fetch(
+      `${WORKER_URL}medicines?q=${encodeURIComponent(q)}&form=${encodeURIComponent(form)}&limit=24`
+    );
     const data = await res.json();
     const meds = data.medicines || [];
-
     meta.textContent = `Showing ${meds.length} result(s) from live Cloudflare D1 database.`;
-
-    if (meds.length === 0 && q) {
-      list.innerHTML = `
-        <div class="callout">
-          No database match for <strong>${esc(q)}</strong>.
-          <div class="actions" style="margin-top:8px;">
-            <button type="button" class="route-btn" onclick="switchTab('assistant'); document.getElementById('chatInput').value='Tell me about the medicine ${esc(q)} (composition, uses, and precautions)'; document.getElementById('chatSendBtn').click();">
-              Ask AI Care Agent about "${esc(q)}"
-            </button>
-          </div>
-        </div>`;
-      return;
-    }
 
     list.innerHTML =
       meds
@@ -390,9 +288,6 @@ async function searchMedicinesFromDB() {
         <div><strong>Composition:</strong> ${esc(m.generic_name || "Not listed")}</div>
         <div><strong>Manufacturer:</strong> ${esc(m.manufacturer || "Not listed")}</div>
         ${m.where_used ? `<div><strong>Uses:</strong> ${esc(m.where_used)}</div>` : ""}
-        ${m.why_used ? `<div><strong>Class:</strong> ${esc(m.why_used)}</div>` : ""}
-        ${m.when_used ? `<div><strong>Pack / Timing:</strong> ${esc(m.when_used)}</div>` : ""}
-        ${m.dosage_parameters ? `<div class="muted">${esc(m.dosage_parameters)}</div>` : ""}
       </article>`
         )
         .join("") || `<p class="muted">No matching medicines found.</p>`;
@@ -408,153 +303,399 @@ async function searchMedicinesFromDB() {
   });
 });
 
-// ─── 5. Care Calendar Links (.ics, Google, Microsoft) ───────────────
-function toUtcStamp(dt) {
-  return dt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+// ─── 3. Diagnostics & Triage Backend (D1) ───────────────────────────
+async function loadDiagnostics() {
+  try {
+    const data = await (
+      await fetch(`${WORKER_URL}diagnostics`, { headers: authHeaders() })
+    ).json();
+    const box = document.getElementById("diagHistory");
+    if (!box) return;
+    box.innerHTML = (data.diagnostics || [])
+      .map(
+        (d) =>
+          `<div class="report-item"><span><strong>${esc(d.title)}</strong> (${esc((d.created_at || "").slice(0, 10))})</span><span>${d.severity ? `Sev ${d.severity}/10` : esc(d.file_type || "report")}</span></div>`
+      )
+      .join("");
+  } catch {}
 }
 
+document.getElementById("evalBtn")?.addEventListener("click", async () => {
+  const sev = Number(document.getElementById("severityScore")?.value || 0);
+  const temp = parseFloat(document.getElementById("tempF")?.value);
+  const flags = [...document.querySelectorAll(".redflag:checked")].map((el) => el.value);
+  const out = document.getElementById("triageOut");
+  if (!out) return;
+
+  const urgent = flags.length > 0 || sev >= 8 || (!Number.isNaN(temp) && temp >= 103);
+  out.className = urgent ? "callout urgent" : sev >= 5 ? "callout warn" : "callout";
+  out.innerHTML = urgent
+    ? `<strong>High-priority escalation:</strong> Call <strong>112</strong> or <strong>108</strong> immediately.`
+    : sev >= 5
+    ? `<strong>Prompt doctor / diagnostic visit advised:</strong> Book an in-person check today.`
+    : `<strong>Routine monitoring:</strong> Rest, stay hydrated, and monitor symptoms.`;
+
+  await fetch(`${WORKER_URL}diagnostics`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      title: "Triage Check",
+      severity: sev,
+      temp_f: Number.isNaN(temp) ? null : temp,
+      red_flags: flags,
+      ai_summary: out.textContent,
+    }),
+  });
+  loadDiagnostics();
+});
+
+document.getElementById("processBtn")?.addEventListener("click", async () => {
+  const title = document.getElementById("diagTitle")?.value.trim() || "Diagnostic Report";
+  const file = document.getElementById("mediaInput")?.files?.[0];
+  await fetch(`${WORKER_URL}diagnostics`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      title,
+      file_type: file?.type || "report",
+      notes: file?.name || "Uploaded report",
+    }),
+  });
+  document.getElementById("processorOut").textContent = `Saved "${title}" to D1 diagnostics backend.`;
+  loadDiagnostics();
+});
+
+// ─── 4. Adaptive Fitness & Sports Library + Videos ──────────────────
+const EXERCISES = [
+  { name: "Seated Arm Circles & Band Press", cat: "seated", ability: "wheelchair", sets: "3 × 12 reps (60s rest)", cal: 80, video: "https://www.youtube.com/results?search_query=seated+wheelchair+upper+body+workout" },
+  { name: "Chair Yoga & Deep Breathing", cat: "yoga", ability: "wheelchair", sets: "15 mins gentle flow", cal: 60, video: "https://www.youtube.com/results?search_query=chair+yoga+for+beginners" },
+  { name: "Dumbbell Goblet Squats", cat: "weights", ability: "general", sets: "3 × 10 reps (90s rest)", cal: 140, video: "https://www.youtube.com/results?search_query=dumbbell+goblet+squat+form" },
+  { name: "Push-Ups (Wall / Knee / Standard)", cat: "weights", ability: "general", sets: "3 × 8–12 reps", cal: 95, video: "https://www.youtube.com/results?search_query=proper+pushup+form+progression" },
+  { name: "Badminton Footwork & Rally", cat: "sports", ability: "athlete", sets: "3 × 10 min games", cal: 280, video: "https://www.youtube.com/results?search_query=badminton+footwork+training+beginners" },
+  { name: "Cricket Net Batting & Fielding", cat: "sports", ability: "athlete", sets: "40 mins session", cal: 240, video: "https://www.youtube.com/results?search_query=cricket+batting+warmup+drills" },
+  { name: "Swimming (Freestyle / Water Walk)", cat: "sports", ability: "low_impact", sets: "20–30 mins steady pace", cal: 220, video: "https://www.youtube.com/results?search_query=low+impact+swimming+workout" },
+  { name: "Brisk Walking (Zone 2)", cat: "cardio", ability: "cardiac", sets: "25–30 mins daily", cal: 130, video: "https://www.youtube.com/results?search_query=brisk+walking+heart+health+form" },
+  { name: "Surya Namaskar (Sun Salutation)", cat: "yoga", ability: "general", sets: "6 rounds (45s rest)", cal: 110, video: "https://www.youtube.com/results?search_query=surya+namaskar+step+by+step" },
+];
+
+function renderExercises() {
+  const ab = document.getElementById("fitAbility")?.value || "general";
+  const cat = document.getElementById("fitCategory")?.value || "all";
+  const list = EXERCISES.filter(
+    (e) =>
+      (cat === "all" || e.cat === cat) &&
+      (ab === "general" || e.ability === ab || e.ability === "general")
+  );
+  const el = document.getElementById("exerciseList");
+  if (!el) return;
+  el.innerHTML = list
+    .map(
+      (e) => `
+    <article class="place-card">
+      <h3>${esc(e.name)}</h3>
+      <div class="muted">${esc(e.cat)} · <strong>${esc(e.sets)}</strong></div>
+      <div>Est. burn: ~${e.cal} kcal</div>
+      <div class="actions">
+        <a href="${e.video}" target="_blank" rel="noopener" class="route-btn">▶ How-to Video</a>
+        <button type="button" class="route-btn" style="background:#0f766e;" onclick="logExercise('${esc(e.name)}', ${e.cal})">+ Log</button>
+      </div>
+    </article>`
+    )
+    .join("");
+}
+
+window.logExercise = async (name, cal) => {
+  await fetch(`${WORKER_URL}fitness`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ activity: name, duration_min: 20, calories_burned: cal }),
+  });
+  loadFitnessLogs();
+};
+
+async function loadFitnessLogs() {
+  try {
+    const data = await (
+      await fetch(`${WORKER_URL}fitness`, { headers: authHeaders() })
+    ).json();
+    const box = document.getElementById("fitLogsList");
+    if (!box) return;
+    box.innerHTML = (data.logs || [])
+      .map(
+        (l) =>
+          `<div class="report-item"><span><strong>${esc(l.activity)}</strong> (${l.duration_min} min)</span><span>${l.calories_burned} kcal</span></div>`
+      )
+      .join("");
+  } catch {}
+}
+
+document.getElementById("fitLogBtn")?.addEventListener("click", async () => {
+  await fetch(`${WORKER_URL}fitness`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      activity: document.getElementById("fitLogName").value || "Workout",
+      duration_min: document.getElementById("fitLogDur").value || 0,
+      calories_burned: document.getElementById("fitLogCal").value || 0,
+    }),
+  });
+  loadFitnessLogs();
+});
+
+["fitAbility", "fitCategory"].forEach((id) =>
+  document.getElementById(id)?.addEventListener("input", renderExercises)
+);
+
+// ─── 5. Indian Household Foods & Diet Calorie Tracker ───────────────
+const INDIAN_FOODS = [
+  { name: "Idli (2 pcs) + Sambar", region: "South India", type: "veg", cal: 190, prot: 6 },
+  { name: "Plain Dosa + Chutney", region: "South India", type: "veg", cal: 210, prot: 5 },
+  { name: "Poha with Peanuts", region: "West/Central India", type: "veg", cal: 250, prot: 6 },
+  { name: "Whole Wheat Roti (2 pcs)", region: "North India", type: "diabetic", cal: 200, prot: 6 },
+  { name: "Dal Tadka (1 bowl)", region: "Pan-India", type: "diabetic", cal: 180, prot: 9 },
+  { name: "Rajma Chawal (1 plate)", region: "North India", type: "veg", cal: 340, prot: 12 },
+  { name: "Moong Dal Khichdi (1 bowl)", region: "Pan-India", type: "diabetic", cal: 230, prot: 10 },
+  { name: "Paneer Bhurji (1 bowl)", region: "North India", type: "veg", cal: 260, prot: 16 },
+  { name: "Curd Rice (1 bowl)", region: "South India", type: "veg", cal: 240, prot: 7 },
+  { name: "Boiled Eggs (2 pcs)", region: "Pan-India", type: "egg", cal: 155, prot: 13 },
+  { name: "Egg Bhurji (2 eggs)", region: "Pan-India", type: "egg", cal: 210, prot: 14 },
+  { name: "Chicken Curry (1 bowl)", region: "Pan-India", type: "nonveg", cal: 280, prot: 24 },
+  { name: "Fish Curry (Bengali/Coastal)", region: "East/South India", type: "nonveg", cal: 250, prot: 22 },
+  { name: "Upma (1 bowl)", region: "South India", type: "veg", cal: 220, prot: 5 },
+  { name: "Ragi Mudde / Finger Millet Ball", region: "South India", type: "diabetic", cal: 160, prot: 4 },
+  { name: "Bajra Roti + Sabzi", region: "West/North India", type: "diabetic", cal: 220, prot: 6 },
+  { name: "Dhokla (3 pcs)", region: "West India", type: "veg", cal: 150, prot: 6 },
+  { name: "Chana Masala (1 bowl)", region: "North India", type: "diabetic", cal: 240, prot: 11 },
+  { name: "Sprouts Chaat (1 bowl)", region: "Pan-India", type: "diabetic", cal: 130, prot: 9 },
+  { name: "Masala Chai (1 cup, less sugar)", region: "Pan-India", type: "veg", cal: 70, prot: 2 },
+];
+
+let userTargets = { calorie_target: 2000, protein_target_g: 65, water_target_l: 2.5, diet_pref: "all" };
+
+function renderFoods() {
+  const pref = document.getElementById("tgtDiet")?.value || "all";
+  const q = (document.getElementById("foodSearch")?.value || "").toLowerCase();
+  const list = INDIAN_FOODS.filter(
+    (f) =>
+      (pref === "all" || f.type === pref) &&
+      (!q || `${f.name} ${f.region} ${f.type}`.toLowerCase().includes(q))
+  );
+  const el = document.getElementById("foodCatalog");
+  if (!el) return;
+  el.innerHTML =
+    list
+      .map(
+        (f) => `
+    <article class="place-card">
+      <h3>${esc(f.name)}</h3>
+      <div class="muted">${esc(f.region)} · ${esc(f.type)}</div>
+      <div><strong>${f.cal} kcal</strong> · ${f.prot} g protein</div>
+      <div class="actions">
+        <button type="button" class="route-btn" style="background:#0f766e;" onclick="logFood('${esc(f.name)}','${esc(f.region)}','${esc(f.type)}',${f.cal},${f.prot})">+ Log Meal</button>
+      </div>
+    </article>`
+      )
+      .join("") || `<p class="muted">No matching foods found.</p>`;
+}
+
+window.logFood = async (name, region, type, cal, prot) => {
+  await fetch(`${WORKER_URL}diet`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      food_name: name,
+      region,
+      diet_type: type,
+      servings: 1,
+      calories: cal,
+      protein_g: prot,
+    }),
+  });
+  loadDietData();
+};
+
+async function loadDietData() {
+  try {
+    const data = await (
+      await fetch(`${WORKER_URL}diet`, { headers: authHeaders() })
+    ).json();
+    if (data.targets) {
+      userTargets = data.targets;
+      const setV = (id, v) => {
+        const e = document.getElementById(id);
+        if (e && v != null) e.value = v;
+      };
+      setV("tgtCal", userTargets.calorie_target);
+      setV("tgtProt", userTargets.protein_target_g);
+      setV("tgtWater", userTargets.water_target_l);
+      setV("tgtDiet", userTargets.diet_pref || "all");
+    }
+    const logs = data.logs || [];
+    const totalCal = logs.reduce((s, x) => s + (Number(x.calories) || 0), 0);
+    const totalProt = logs.reduce((s, x) => s + (Number(x.protein_g) || 0), 0);
+
+    document.getElementById("calSummary").textContent = `${totalCal} / ${userTargets.calorie_target || 2000} kcal today`;
+    document.getElementById("protSummary").textContent = `${totalProt} / ${userTargets.protein_target_g || 65} g protein`;
+    document.getElementById("calProgress").style.width = `${Math.min((totalCal / (userTargets.calorie_target || 2000)) * 100, 100)}%`;
+
+    document.getElementById("foodLogsList").innerHTML =
+      logs
+        .map(
+          (l) =>
+            `<div class="report-item"><span><strong>${esc(l.food_name)}</strong> (${esc(l.region)})</span><span>${l.calories} kcal · ${l.protein_g} g</span></div>`
+        )
+        .join("") || `<div class="muted">No meals logged yet.</div>`;
+  } catch {}
+}
+
+document.getElementById("saveTargetBtn")?.addEventListener("click", async () => {
+  await fetch(`${WORKER_URL}diet`, {
+    method: "PUT",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      calorie_target: Number(document.getElementById("tgtCal").value) || 2000,
+      protein_target_g: Number(document.getElementById("tgtProt").value) || 65,
+      water_target_l: Number(document.getElementById("tgtWater").value) || 2.5,
+      diet_pref: document.getElementById("tgtDiet").value || "all",
+    }),
+  });
+  loadDietData();
+  renderFoods();
+});
+
+["tgtDiet", "foodSearch"].forEach((id) =>
+  document.getElementById(id)?.addEventListener("input", renderFoods)
+);
+
+// ─── 6. Care Calendar (.ics, Google, Microsoft) ─────────────────────
+const toUtcStamp = (dt) => dt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 document.getElementById("addSchedBtn")?.addEventListener("click", () => {
   const title = document.getElementById("schedTitle")?.value.trim();
   const rawStart = document.getElementById("schedStart")?.value;
   const list = document.getElementById("schedList");
   if (!title || !rawStart || !list) return;
-
   const start = new Date(rawStart);
   const end = new Date(start.getTime() + 30 * 60000);
-
-  const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${toUtcStamp(start)}/${toUtcStamp(end)}&ctz=Asia/Kolkata`;
-  const msUrl = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(title)}&startdt=${encodeURIComponent(start.toISOString())}&enddt=${encodeURIComponent(end.toISOString())}`;
+  const gUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${toUtcStamp(start)}/${toUtcStamp(end)}&ctz=Asia/Kolkata`;
+  const mUrl = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(title)}&startdt=${encodeURIComponent(start.toISOString())}&enddt=${encodeURIComponent(end.toISOString())}`;
   const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART:${toUtcStamp(start)}\r\nDTEND:${toUtcStamp(end)}\r\nSUMMARY:${title}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
   const icsUrl = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-
   const li = document.createElement("li");
-  li.innerHTML =
-    `<span><strong>${esc(title)}</strong> — ${esc(start.toLocaleString())}</span>` +
-    `<span class="actions">` +
-    `<a href="${googleUrl}" target="_blank" rel="noopener">Google Calendar</a>` +
-    `<a href="${msUrl}" target="_blank" rel="noopener">Microsoft Calendar</a>` +
-    `<a href="${icsUrl}" download="care-schedule.ics">.ics</a>` +
-    `</span>`;
+  li.innerHTML = `<span><strong>${esc(title)}</strong> — ${esc(start.toLocaleString())}</span><span><a href="${gUrl}" target="_blank" rel="noopener">Google</a> · <a href="${mUrl}" target="_blank" rel="noopener">Outlook</a> · <a href="${icsUrl}" download="care.ics">.ics</a></span>`;
   list.appendChild(li);
 });
 
-// ─── 6. Zero-Key Empathetic AI Agent + App Navigation ───────────────
-function getAppState() {
-  return {
-    activeTab: document.querySelector(".tab.active")?.dataset?.tab || "dashboard",
-    loadedPlaces: allPlaces.length,
-    emergencyNumbers: { emergency: "112", ambulance: "108", maternal_infant: "102" },
-    currentPills: document.getElementById("currentPills")?.value || "",
-  };
+// ─── 7. Multilingual Voice Agent + Live Video-Call Overlay ──────────
+function getSelectedLang() {
+  return document.getElementById("agentLang")?.value || "en-IN";
+}
+
+function speakText(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = getSelectedLang();
+  const orb = document.getElementById("aiOrb");
+  utter.onstart = () => orb?.classList.add("speaking");
+  utter.onend = () => orb?.classList.remove("speaking");
+  window.speechSynthesis.speak(utter);
 }
 
 function executeAppAction(action) {
-  if (!action || !action.type) return;
-
-  if (action.type === "navigate_tab" && action.tab) {
-    switchTab(action.tab);
-  }
-
+  if (!action?.type) return;
+  if (action.type === "navigate_tab" && action.tab) switchTab(action.tab);
   if (action.type === "search_facilities") {
     switchTab("explorer");
-    const cat = document.getElementById("categoryFilter");
-    const wc = document.getElementById("wheelchairOnly");
-    const q = document.getElementById("searchBox");
-    if (cat && action.category) cat.value = action.category;
-    if (wc) wc.checked = Boolean(action.wheelchair_only);
-    if (q && action.query) q.value = action.query;
+    if (action.category) document.getElementById("categoryFilter").value = action.category;
+    document.getElementById("wheelchairOnly").checked = Boolean(action.wheelchair_only);
+    if (action.query) document.getElementById("searchBox").value = action.query;
     renderPlaces();
   }
-
   if (action.type === "run_triage_check") {
     switchTab("triage");
-    const scoreEl = document.getElementById("severityScore");
-    const tempEl = document.getElementById("tempF");
-    if (scoreEl && action.severity) scoreEl.value = action.severity;
-    if (tempEl && action.temp_f) tempEl.value = action.temp_f;
+    if (action.severity) document.getElementById("severityScore").value = action.severity;
+    if (action.temp_f) document.getElementById("tempF").value = action.temp_f;
     document.getElementById("evalBtn")?.click();
   }
-
   if (action.type === "add_calendar_reminder") {
     switchTab("schedule");
-    const titleEl = document.getElementById("schedTitle");
-    const startEl = document.getElementById("schedStart");
-    if (titleEl && startEl) {
-      titleEl.value = action.title || "Care reminder";
-      const dt = new Date(Date.now() + (action.hours_from_now || 4) * 3600 * 1000);
-      startEl.value = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 16);
-      document.getElementById("addSchedBtn")?.click();
-    }
+    document.getElementById("schedTitle").value = action.title || "Care reminder";
+    const dt = new Date(Date.now() + (action.hours_from_now || 4) * 3600000);
+    document.getElementById("schedStart").value = new Date(
+      dt.getTime() - dt.getTimezoneOffset() * 60000
+    )
+      .toISOString()
+      .slice(0, 16);
+    document.getElementById("addSchedBtn")?.click();
   }
 }
 
-window.sendChatWithOptionalImage = async function sendChatWithOptionalImage(
-  userText,
-  fileInputEl
-) {
-  let imageBase64 = null;
-  const file = fileInputEl?.files?.[0];
-  if (file && file.type.startsWith("image/")) {
-    imageBase64 = await fileToDataUrl(file);
+async function askAgent(userText, { speakReply = false, captionEl = null } = {}) {
+  const lang = getSelectedLang();
+  const res = await fetch(WORKER_URL, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      message: `${userText} (Please respond concisely in language code: ${lang})`,
+      history: cfHistory.slice(-8),
+      appState: {
+        activeTab: document.querySelector(".sb-btn.active")?.dataset?.tab || "dashboard",
+        loadedPlaces: allPlaces.length,
+      },
+    }),
+  });
+  const data = await res.json();
+  const reply = extractSafeReply(data.reply) || "I'm here with you—how can I help?";
+  cfHistory.push({ role: "user", content: userText }, { role: "assistant", content: reply });
+  if (data.action) executeAppAction(data.action);
+  if (captionEl) captionEl.textContent = reply;
+  if (speakReply || document.getElementById("autoSpeakChk")?.checked) speakText(reply);
+  return reply;
+}
+
+function listenOnce(onText, btnEl) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert("Speech recognition is not supported in this browser. Try Chrome or Edge.");
+    return;
   }
-
-  try {
-    const res = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: userText,
-        history: cfHistory,
-        imageBase64,
-        appState: getAppState(),
-      }),
-    });
-
-    if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-    const data = await res.json();
-
-    const safeReply =
-      extractSafeReply(data.reply) ||
-      "I'm here with you—could you tell me a bit more about how you're feeling?";
-
-    cfHistory.push({ role: "user", content: userText || "[Image uploaded]" });
-    cfHistory.push({ role: "assistant", content: safeReply });
-
-    if (data.action) executeAppAction(data.action);
-
-    return safeReply;
-  } catch (err) {
-    console.error("Dhanvantri Agent error:", err);
-    return "I'm having a brief connection issue reaching the AI assistant. If you have urgent symptoms (chest pain, trouble breathing, heavy bleeding, or high fever), please call 112 or 108 immediately.";
-  }
-};
+  const rec = new SpeechRec();
+  rec.lang = getSelectedLang();
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  btnEl?.classList.add("listening");
+  rec.onresult = (e) => {
+    const transcript = e.results?.[0]?.[0]?.transcript || "";
+    if (transcript) onText(transcript);
+  };
+  rec.onend = () => btnEl?.classList.remove("listening");
+  rec.onerror = () => btnEl?.classList.remove("listening");
+  rec.start();
+}
 
 document.getElementById("chatSendBtn")?.addEventListener("click", async () => {
   const input = document.getElementById("chatInput");
   const log = document.getElementById("chatMessages");
-  const fileEl = document.getElementById("chatImageInput");
-  if (!input || !log) return;
-
-  const text = input.value.trim();
-  if (!text && !fileEl?.files?.length) return;
-
+  const text = input?.value.trim();
+  if (!text || !log) return;
   input.value = "";
-  const userDiv = document.createElement("div");
-  userDiv.className = "msg user";
-  userDiv.textContent = text || "[Uploaded image]";
-  log.appendChild(userDiv);
 
-  const botDiv = document.createElement("div");
-  botDiv.className = "msg bot";
-  botDiv.textContent = "Thinking...";
-  log.appendChild(botDiv);
+  const uDiv = document.createElement("div");
+  uDiv.className = "msg user";
+  uDiv.textContent = text;
+  log.appendChild(uDiv);
+
+  const bDiv = document.createElement("div");
+  bDiv.className = "msg bot";
+  bDiv.textContent = "Thinking...";
+  log.appendChild(bDiv);
   log.scrollTop = log.scrollHeight;
 
-  const reply = await window.sendChatWithOptionalImage(text, fileEl);
-  botDiv.textContent = reply;
-  if (fileEl) fileEl.value = "";
+  try {
+    bDiv.textContent = await askAgent(text);
+  } catch {
+    bDiv.textContent = "Connection issue. For emergencies please call 112 or 108 immediately.";
+  }
   log.scrollTop = log.scrollHeight;
 });
 
@@ -565,29 +706,67 @@ document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
   }
 });
 
-// ─── 7. Patient Auth, Bottom-Left Profile Drawer & Health Chart ─────
-let authToken = localStorage.getItem("dhanvantri_token") || "";
-let currentPatient = null;
+document.getElementById("voiceToggleBtn")?.addEventListener("click", (e) => {
+  listenOnce((spoken) => {
+    const input = document.getElementById("chatInput");
+    if (input) input.value = spoken;
+    document.getElementById("chatSendBtn")?.click();
+  }, e.currentTarget);
+});
 
-function updateHealthChart(heightCm, weightKg) {
+// Live Camera Video-Call Overlay
+let camStream = null;
+document.getElementById("startVideoCallBtn")?.addEventListener("click", async () => {
+  const modal = document.getElementById("videoCallModal");
+  const video = document.getElementById("userCam");
+  modal?.classList.remove("hidden");
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    if (video) video.srcObject = camStream;
+  } catch {
+    document.getElementById("callCaption").textContent =
+      "Camera unavailable—voice consultation is still active. Tap Speak.";
+  }
+});
+
+document.getElementById("callSpeakBtn")?.addEventListener("click", (e) => {
+  const caption = document.getElementById("callCaption");
+  caption.textContent = "Listening...";
+  listenOnce(async (spoken) => {
+    caption.textContent = `You: "${spoken}" — thinking...`;
+    try {
+      await askAgent(spoken, { speakReply: true, captionEl: caption });
+    } catch {
+      caption.textContent = "Connection issue. Call 112 / 108 for emergencies.";
+    }
+  }, e.currentTarget);
+});
+
+document.getElementById("endVideoCallBtn")?.addEventListener("click", () => {
+  document.getElementById("videoCallModal")?.classList.add("hidden");
+  window.speechSynthesis?.cancel();
+  if (camStream) {
+    camStream.getTracks().forEach((t) => t.stop());
+    camStream = null;
+  }
+});
+
+// ─── 8. Patient Auth, Profile Picture & Health Chart Drawer ─────────
+function updateHealthChart(hCm, wKg) {
   const txt = document.getElementById("bmiText");
   const marker = document.getElementById("bmiMarker");
-  const h = parseFloat(heightCm);
-  const w = parseFloat(weightKg);
-  if (!h || !w || h <= 0) {
+  const h = parseFloat(hCm);
+  const w = parseFloat(wKg);
+  if (!h || !w) {
     if (txt) txt.textContent = "Add height & weight to calculate BMI.";
     if (marker) marker.style.display = "none";
     return;
   }
   const bmi = w / ((h / 100) ** 2);
-  let cat = "Normal";
-  if (bmi < 18.5) cat = "Underweight";
-  else if (bmi >= 30) cat = "Obese";
-  else if (bmi >= 25) cat = "Overweight";
+  const cat = bmi < 18.5 ? "Underweight" : bmi < 25 ? "Normal" : bmi < 30 ? "Overweight" : "Obese";
   if (txt) txt.innerHTML = `BMI <strong>${bmi.toFixed(1)}</strong> (${cat}) · ${h} cm / ${w} kg`;
   if (marker) {
-    const pct = Math.min(Math.max(((bmi - 14) / 26) * 100, 2), 98);
-    marker.style.left = `${pct}%`;
+    marker.style.left = `${Math.min(Math.max(((bmi - 14) / 26) * 100, 2), 98)}%`;
     marker.style.display = "block";
   }
 }
@@ -595,47 +774,36 @@ function updateHealthChart(heightCm, weightKg) {
 function renderPatientUI(patient, reports = []) {
   currentPatient = patient;
   const gate = document.getElementById("authGate");
-  const fab = document.getElementById("profileFab");
   if (!patient) {
     gate?.classList.remove("hidden");
-    fab?.classList.add("hidden");
     return;
   }
   gate?.classList.add("hidden");
-  fab?.classList.remove("hidden");
-  switchTab("dashboard");
 
   const fabName = document.getElementById("fabName");
   if (fabName) fabName.textContent = patient.full_name || "Patient";
-
-  const fabAv = document.getElementById("fabAvatar");
-  const dPhoto = document.getElementById("drawerPhoto");
+  const av = document.getElementById("fabAvatar");
+  const dp = document.getElementById("drawerPhoto");
   if (patient.photo_base64) {
-    if (fabAv) {
-      fabAv.outerHTML = `<img id="fabAvatar" src="${patient.photo_base64}" alt="Avatar" />`;
+    if (av) av.outerHTML = `<img id="fabAvatar" src="${patient.photo_base64}" alt="Avatar" />`;
+    if (dp) {
+      dp.src = patient.photo_base64;
+      dp.style.display = "block";
     }
-    if (dPhoto) {
-      dPhoto.src = patient.photo_base64;
-      dPhoto.style.display = "block";
-    }
-  } else if (fabAv) {
-    fabAv.outerHTML = `<span id="fabAvatar" class="avatar-fallback">${esc((patient.full_name || "P").charAt(0).toUpperCase())}</span>`;
-    if (dPhoto) dPhoto.style.display = "none";
   }
 
-  const setVal = (id, v) => {
-    const el = document.getElementById(id);
-    if (el) el.value = v ?? "";
+  const setV = (id, v) => {
+    const e = document.getElementById(id);
+    if (e) e.value = v ?? "";
   };
-  setVal("pfAge", patient.age);
-  setVal("pfHeight", patient.height_cm);
-  setVal("pfWeight", patient.weight_kg);
-  setVal("pfBlood", patient.blood_group);
-  setVal("pfPhone", patient.phone);
-  setVal("pfAllergies", patient.allergies);
-  setVal("pfChronic", patient.chronic_conditions);
-  setVal("pfMeds", patient.current_medications);
-  setVal("pfHistory", patient.medical_history);
+  setV("pfAge", patient.age);
+  setV("pfHeight", patient.height_cm);
+  setV("pfWeight", patient.weight_kg);
+  setV("pfBlood", patient.blood_group);
+  setV("pfAllergies", patient.allergies);
+  setV("pfChronic", patient.chronic_conditions);
+  setV("pfMeds", patient.current_medications);
+  setV("pfHistory", patient.medical_history);
   updateHealthChart(patient.height_cm, patient.weight_kg);
 
   const rList = document.getElementById("reportsList");
@@ -644,11 +812,11 @@ function renderPatientUI(patient, reports = []) {
       reports
         .map(
           (r) =>
-            `<div class="report-item"><span><strong>${esc(r.title)}</strong></span>` +
-            (r.file_base64
-              ? `<a href="${r.file_base64}" download="${esc(r.title)}">View/Download</a>`
-              : "") +
-            `</div>`
+            `<div class="report-item"><span><strong>${esc(r.title)}</strong></span>${
+              r.file_base64
+                ? `<a href="${r.file_base64}" download="${esc(r.title)}">View</a>`
+                : ""
+            }</div>`
         )
         .join("") || `<div class="muted">No reports uploaded yet.</div>`;
   }
@@ -668,6 +836,13 @@ document.getElementById("showSignupBtn")?.addEventListener("click", () => {
   document.getElementById("showLoginBtn").classList.remove("active");
 });
 
+document.getElementById("profileFab")?.addEventListener("click", () => {
+  document.getElementById("profileDrawer")?.classList.add("open");
+});
+document.getElementById("closeDrawerBtn")?.addEventListener("click", () => {
+  document.getElementById("profileDrawer")?.classList.remove("open");
+});
+
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const res = await fetch(`${WORKER_URL}auth/login`, {
@@ -681,56 +856,48 @@ document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
   const data = await res.json();
   if (!res.ok) {
     const m = document.getElementById("authMsg");
-    if (m) {
-      m.style.display = "block";
-      m.textContent = data.error || "Login failed";
-    }
+    m.style.display = "block";
+    m.textContent = data.error || "Login failed";
     return;
   }
   authToken = data.token;
   localStorage.setItem("dhanvantri_token", authToken);
-  renderPatientUI(data.patient, []);
+  renderPatientUI(data.patient);
   loadProfileFromDB();
+  loadDiagnostics();
+  loadFitnessLogs();
+  loadDietData();
 });
 
 document.getElementById("signupForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const payload = {
-    full_name: document.getElementById("suName").value,
-    email: document.getElementById("suEmail").value,
-    password: document.getElementById("suPass").value,
-    phone: document.getElementById("suPhone").value,
-    dob: document.getElementById("suDob").value,
-    age: document.getElementById("suAge").value,
-    gender: document.getElementById("suGender").value,
-    blood_group: document.getElementById("suBlood").value,
-    height_cm: document.getElementById("suHeight").value,
-    weight_kg: document.getElementById("suWeight").value,
-    address: document.getElementById("suAddress").value,
-    emergency_contact_name: document.getElementById("suEcName").value,
-    emergency_contact_phone: document.getElementById("suEcPhone").value,
-    allergies: document.getElementById("suAllergies").value,
-    chronic_conditions: document.getElementById("suChronic").value,
-    current_medications: document.getElementById("suMeds").value,
-    medical_history: document.getElementById("suHistory").value,
-  };
   const res = await fetch(`${WORKER_URL}auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      full_name: document.getElementById("suName").value,
+      email: document.getElementById("suEmail").value,
+      password: document.getElementById("suPass").value,
+      phone: document.getElementById("suPhone").value,
+      age: document.getElementById("suAge").value,
+      height_cm: document.getElementById("suHeight").value,
+      weight_kg: document.getElementById("suWeight").value,
+      blood_group: document.getElementById("suBlood").value,
+      allergies: document.getElementById("suAllergies").value,
+      chronic_conditions: document.getElementById("suChronic").value,
+      medical_history: document.getElementById("suHistory").value,
+    }),
   });
   const data = await res.json();
   if (!res.ok) {
     const m = document.getElementById("authMsg");
-    if (m) {
-      m.style.display = "block";
-      m.textContent = data.error || "Enrollment failed";
-    }
+    m.style.display = "block";
+    m.textContent = data.error || "Enrollment failed";
     return;
   }
   authToken = data.token;
   localStorage.setItem("dhanvantri_token", authToken);
-  renderPatientUI(data.patient, []);
+  renderPatientUI(data.patient);
 });
 
 async function loadProfileFromDB() {
@@ -739,9 +906,7 @@ async function loadProfileFromDB() {
     return;
   }
   try {
-    const res = await fetch(`${WORKER_URL}profile`, {
-      headers: { Authorization: `Bearer ${authToken}` },
-    });
+    const res = await fetch(`${WORKER_URL}profile`, { headers: authHeaders() });
     if (!res.ok) {
       localStorage.removeItem("dhanvantri_token");
       authToken = "";
@@ -750,35 +915,21 @@ async function loadProfileFromDB() {
     }
     const data = await res.json();
     renderPatientUI(data.patient, data.reports || []);
-  } catch (err) {
-    console.error("Profile load error:", err);
-  }
+  } catch {}
 }
-
-document.getElementById("profileFab")?.addEventListener("click", () => {
-  document.getElementById("profileDrawer")?.classList.add("open");
-});
-document.getElementById("closeDrawerBtn")?.addEventListener("click", () => {
-  document.getElementById("profileDrawer")?.classList.remove("open");
-});
 
 document.getElementById("saveProfileBtn")?.addEventListener("click", async () => {
   let photo = currentPatient?.photo_base64 || null;
   const pFile = document.getElementById("photoUpload")?.files?.[0];
   if (pFile) photo = await fileToDataUrl(pFile);
-
   const res = await fetch(`${WORKER_URL}profile`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${authToken}`,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       age: document.getElementById("pfAge").value,
       height_cm: document.getElementById("pfHeight").value,
       weight_kg: document.getElementById("pfWeight").value,
       blood_group: document.getElementById("pfBlood").value,
-      phone: document.getElementById("pfPhone").value,
       allergies: document.getElementById("pfAllergies").value,
       chronic_conditions: document.getElementById("pfChronic").value,
       current_medications: document.getElementById("pfMeds").value,
@@ -787,10 +938,7 @@ document.getElementById("saveProfileBtn")?.addEventListener("click", async () =>
     }),
   });
   if (res.ok) {
-    const data = await res.json();
-    renderPatientUI(data.patient);
-    const msg = document.getElementById("profileMsg");
-    if (msg) msg.textContent = "Saved to D1 database!";
+    document.getElementById("profileMsg").textContent = "Saved to D1 database!";
     loadProfileFromDB();
   }
 });
@@ -803,20 +951,18 @@ document.getElementById("uploadReportBtn")?.addEventListener("click", async () =
     return;
   }
   const b64 = await fileToDataUrl(file);
-  const title = document.getElementById("reportTitle").value.trim() || file.name;
-  const res = await fetch(`${WORKER_URL}profile/reports`, {
+  await fetch(`${WORKER_URL}profile/reports`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${authToken}`,
-    },
-    body: JSON.stringify({ title, file_type: file.type, file_base64: b64 }),
+    headers: authHeaders(),
+    body: JSON.stringify({
+      title: document.getElementById("reportTitle").value.trim() || file.name,
+      file_type: file.type,
+      file_base64: b64,
+    }),
   });
-  if (res.ok) {
-    document.getElementById("reportTitle").value = "";
-    document.getElementById("reportFile").value = "";
-    loadProfileFromDB();
-  }
+  document.getElementById("reportTitle").value = "";
+  document.getElementById("reportFile").value = "";
+  loadProfileFromDB();
 });
 
 document.getElementById("logoutBtn")?.addEventListener("click", () => {
@@ -826,10 +972,13 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
   renderPatientUI(null);
 });
 
-// Start on hash page if valid, otherwise Dashboard
-const initialHash = window.location.hash.replace("#", "") || "dashboard";
-switchTab(initialHash);
-
+// ─── Boot ───────────────────────────────────────────────────────────
+switchTab(window.location.hash.replace("#", "") || "dashboard");
 loadPlaces();
 searchMedicinesFromDB();
 loadProfileFromDB();
+loadDiagnostics();
+loadFitnessLogs();
+loadDietData();
+renderExercises();
+renderFoods();

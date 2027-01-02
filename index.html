@@ -3,19 +3,66 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Dhanvantri · Accessible Care Hub (Hyderabad)</title>
+  <title>Dhanvantri · Accessible Care Hub &amp; Helpline</title>
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
   />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
+  <!-- Hovering Left Sidebar -->
+  <aside class="sidebar" aria-label="Primary Navigation">
+    <div class="sb-brand">
+      <span class="sb-icon">✚</span>
+      <span class="sb-label">Dhanvantri Hub</span>
+    </div>
+    <nav class="sb-nav">
+      <button class="sb-btn active" data-tab="dashboard" type="button">
+        <span class="sb-icon">🏠</span><span class="sb-label">Dashboard</span>
+      </button>
+      <button class="sb-btn" data-tab="explorer" type="button">
+        <span class="sb-icon">🗺️</span><span class="sb-label">Care Map &amp; Ambulance</span>
+      </button>
+      <button class="sb-btn" data-tab="medicines" type="button">
+        <span class="sb-icon">💊</span><span class="sb-label">Medicines (India)</span>
+      </button>
+      <button class="sb-btn" data-tab="triage" type="button">
+        <span class="sb-icon">🩺</span><span class="sb-label">Triage &amp; Diagnostics</span>
+      </button>
+      <button class="sb-btn" data-tab="fitness" type="button">
+        <span class="sb-icon">🏋️</span><span class="sb-label">Fitness &amp; Sports</span>
+      </button>
+      <button class="sb-btn" data-tab="diet" type="button">
+        <span class="sb-icon">🍛</span><span class="sb-label">Indian Diet &amp; Calories</span>
+      </button>
+      <button class="sb-btn" data-tab="schedule" type="button">
+        <span class="sb-icon">📅</span><span class="sb-label">Care Calendar</span>
+      </button>
+      <button class="sb-btn" data-tab="assistant" type="button">
+        <span class="sb-icon">🤖</span><span class="sb-label">AI Voice &amp; Video Agent</span>
+      </button>
+      <button class="sb-btn" data-tab="provenance" type="button">
+        <span class="sb-icon">📄</span><span class="sb-label">Data Provenance</span>
+      </button>
+    </nav>
+    <div class="sb-footer">
+      <button id="darkModeBtn" class="sb-btn" type="button">
+        <span class="sb-icon">🌙</span><span class="sb-label">Dark / Light Mode</span>
+      </button>
+      <button id="profileFab" class="sb-profile" type="button">
+        <span id="fabAvatar" class="avatar-fallback">P</span>
+        <span id="fabName" class="sb-label">Patient Profile</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Top Helpline Bar -->
   <header class="topbar">
     <div class="brand">
       <span class="brand-dot" aria-hidden="true"></span>
-      <span>Dhanvantri · Accessible Care Hub (Hyderabad)</span>
+      <span>Dhanvantri · Accessible Care Hub &amp; Helpline (Hyderabad)</span>
     </div>
     <nav class="sos-bar" aria-label="Emergency helplines">
       <a class="sos" href="tel:112">Emergency 112</a>
@@ -24,115 +71,113 @@
     </nav>
   </header>
 
-  <section class="hero">
-    <div class="hero-inner">
-      <span class="eyebrow">JARVIS Build Hackathon 2026 · Track D (Unifying Tracks A, B &amp; C)</span>
-      <h1>Mobility-Aware Care Navigation, Triage &amp; AI Hub</h1>
-      <p>
-        Locate real Hyderabad pharmacies, registered hospitals, diagnostic centres, blood banks, and step-free public
-        access tags from verifiable OpenStreetMap and Telangana government records—paired with empathetic AI guidance,
-        image/report vision analysis, shortest-path routing, and calendar scheduling.
-      </p>
-      <div class="kpi-strip">
-        <div class="kpi"><div class="kpi-val" id="kpiTotal">—</div><div class="kpi-label">Verified Snapshot Records</div></div>
-        <div class="kpi"><div class="kpi-val" id="kpiGovt">—</div><div class="kpi-label">Telangana Govt Registry Rows</div></div>
-        <div class="kpi"><div class="kpi-val" id="kpiOsm">—</div><div class="kpi-label">OpenStreetMap POIs</div></div>
-        <div class="kpi"><div class="kpi-val" id="kpiWc">—</div><div class="kpi-label">Tagged Wheelchair Access</div></div>
+  <main class="container">
+    <!-- Live KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi">
+        <div class="kpi-val" id="kpiTotal">—</div>
+        <div class="kpi-label">Verified Care Records</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val" id="kpiGovt">—</div>
+        <div class="kpi-label">Telangana Govt Registry</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val" id="kpiOsm">—</div>
+        <div class="kpi-label">OpenStreetMap POIs</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val" id="kpiWc">—</div>
+        <div class="kpi-label">Verified Wheelchair Access</div>
       </div>
     </div>
-  </section>
 
-  <main class="container">
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="dashboard" type="button">Dashboard</button>
-      <button class="tab" data-tab="explorer" type="button">Care Map &amp; Directory</button>
-      <button class="tab" data-tab="medicines" type="button">Medicines (India)</button>
-      <button class="tab" data-tab="triage" type="button">Triage &amp; Report Processor</button>
-      <button class="tab" data-tab="schedule" type="button">Care Calendar</button>
-      <button class="tab" data-tab="assistant" type="button">AI Care Agent</button>
-      <button class="tab" data-tab="provenance" type="button">Data Provenance</button>
-    </div>
-
-    <!-- 1. Dashboard (Key Hub) -->
+    <!-- 1. Dashboard -->
     <section id="panel-dashboard" class="panel active">
       <div class="card">
-        <h2>Overview</h2>
+        <h2>Welcome to Dhanvantri Helpline</h2>
         <p class="muted" id="dashMeta">
-          Loading Hyderabad care snapshot... Select any page below or ask the AI Care Agent to take you there.
+          Hover over the left sidebar to jump to any tool, or start a voice/video session with the AI Care Agent.
         </p>
         <div class="places">
           <article class="place-card">
-            <h3>Care Map &amp; Directory</h3>
-            <div class="muted">Search Hyderabad pharmacies, hospitals, clinics, diagnostic labs, blood banks, and wheelchair tags with OSRM shortest routes.</div>
+            <h3>Care Map &amp; Ambulance</h3>
+            <div class="muted">Re-verified wheelchair access, hospitals, pharmacies, blood banks &amp; 108 ambulance helpline.</div>
             <div class="actions"><button type="button" class="route-btn" onclick="switchTab('explorer')">Open Map</button></div>
           </article>
           <article class="place-card">
+            <h3>Fitness &amp; Sports</h3>
+            <div class="muted">Adaptive workouts, sports, seated/wheelchair routines, sets &amp; how-to videos.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('fitness')">Open Fitness</button></div>
+          </article>
+          <article class="place-card">
+            <h3>Indian Diet &amp; Calories</h3>
+            <div class="muted">All-India household foods with eating-habit filters &amp; custom calorie targets.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('diet')">Open Diet</button></div>
+          </article>
+          <article class="place-card">
+            <h3>Triage &amp; Diagnostics</h3>
+            <div class="muted">Red-flag screening and lab reports stored directly in Cloudflare D1.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('triage')">Open Diagnostics</button></div>
+          </article>
+          <article class="place-card">
             <h3>Medicines (India)</h3>
-            <div class="muted">Search 260,000+ Indian medicine brands and compositions directly from the live Cloudflare D1 database.</div>
+            <div class="muted">Search Indian medicine brands &amp; compositions live from D1.</div>
             <div class="actions"><button type="button" class="route-btn" onclick="switchTab('medicines')">Search Medicines</button></div>
           </article>
           <article class="place-card">
-            <h3>Triage &amp; Report Processor</h3>
-            <div class="muted">Run deterministic red-flag escalation checks and upload images or lab reports to IndexedDB + Vision AI.</div>
-            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('triage')">Open Triage</button></div>
-          </article>
-          <article class="place-card">
-            <h3>Care Calendar</h3>
-            <div class="muted">Schedule existing prescribed doses, meal timings, and follow-ups with Google Calendar, Microsoft Outlook, and .ics links.</div>
-            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('schedule')">Open Calendar</button></div>
-          </article>
-          <article class="place-card">
-            <h3>AI Care Agent</h3>
-            <div class="muted">Empathetic, zero-key assistant powered by Cloudflare Workers AI—can answer questions, review images, and navigate the app.</div>
-            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('assistant')">Ask AI Agent</button></div>
-          </article>
-          <article class="place-card">
-            <h3>Data Provenance</h3>
-            <div class="muted">Review every public dataset, snapshot timestamp, licence verification link, and Section 4 compliance details.</div>
-            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('provenance')">View Sources</button></div>
+            <h3>AI Voice &amp; Video Agent</h3>
+            <div class="muted">Multilingual voice talkback, live camera video-call mode &amp; direct page control.</div>
+            <div class="actions"><button type="button" class="route-btn" onclick="switchTab('assistant')">Ask Agent</button></div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 2. Care Map & Directory -->
+    <!-- 2. Care Map & Ambulance -->
     <section id="panel-explorer" class="panel">
       <div class="card">
-        <h2>Hyderabad Care Hubs &amp; Accessibility Directory</h2>
-        <p class="muted" id="snapshotMeta">Loading verified records from live Cloudflare D1 (<code>dhanvantri-facilities</code>)...</p>
+        <h2>Care Map, Verified Wheelchair &amp; Ambulance Services</h2>
+        <div class="callout urgent" style="margin-bottom:10px;">
+          <strong>24×7 Ambulance Helpline (Hyderabad / Telangana):</strong>
+          Call <a href="tel:108"><strong>108</strong></a> (Free Emergency Ambulance),
+          <a href="tel:112"><strong>112</strong></a> (National Emergency), or
+          <a href="tel:102"><strong>102</strong></a> (Maternal &amp; Infant).
+        </div>
+        <p class="muted" id="snapshotMeta">Loading verified records from Cloudflare D1...</p>
         <div class="filters">
           <select id="categoryFilter" aria-label="Category filter">
             <option value="all">All categories</option>
-            <option value="pharmacy">Pharmacies / Medical Halls (Track A)</option>
-            <option value="blood_bank">Blood Banks (Track C)</option>
-            <option value="hospital">Hospitals</option>
+            <option value="hospital">Hospitals &amp; Ambulance Access</option>
+            <option value="pharmacy">Pharmacies / Medical Halls</option>
+            <option value="blood_bank">Blood Banks</option>
             <option value="clinic">Clinics</option>
             <option value="laboratory">Diagnostic Centres</option>
-            <option value="public_building">Public Buildings (Track B)</option>
+            <option value="public_building">Public Buildings</option>
           </select>
           <select id="sourceFilter" aria-label="Source filter">
             <option value="all">All sources</option>
-            <option value="telangana_govt">Telangana Govt Registry only</option>
-            <option value="osm">OpenStreetMap only</option>
+            <option value="telangana_govt">Telangana Govt Registry</option>
+            <option value="osm">OpenStreetMap</option>
           </select>
-          <label class="inline"><input id="wheelchairOnly" type="checkbox" /> <code>wheelchair=yes/designated</code></label>
-          <input id="searchBox" type="search" placeholder="Search hospital, medical hall, phone, or reg. no..." />
+          <label class="inline"><input id="wheelchairOnly" type="checkbox" /> Wheelchair verified</label>
+          <input id="searchBox" type="search" placeholder="Search hospital, pharmacy, phone, or reg. no..." />
           <button id="locateBtn" class="primary" type="button">Use My Location</button>
         </div>
         <div id="map"></div>
-        <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to calculate the driving path via OSRM, or open live directions and ratings in Google Maps.</div>
+        <div id="routeInfo" class="callout">Select <strong>Shortest Route</strong> on any mapped record to compute driving directions via OSRM.</div>
         <div id="placesList" class="places"></div>
       </div>
     </section>
 
-    <!-- 3. Medicines (India) — Live Cloudflare D1 -->
+    <!-- 3. Medicines (India) -->
     <section id="panel-medicines" class="panel">
       <div class="card">
         <h2>Medicines (India) — Live Database Search</h2>
         <p class="muted" id="medMeta">Connecting to Cloudflare D1 medicines database...</p>
         <div class="filters">
-          <input id="medSearchBox" type="search" placeholder="Search brand (e.g. Lukotas, Augmentin), composition, or use..." style="flex: 1 1 280px;" />
-          <select id="medTypeFilter" aria-label="Medicine form" style="max-width: 220px;">
+          <input id="medSearchBox" type="search" placeholder="Search brand, composition, or use..." style="flex:1;" />
+          <select id="medTypeFilter" aria-label="Medicine form" style="max-width:220px;">
             <option value="all">All forms</option>
             <option value="tablet">Tablets</option>
             <option value="syrup">Syrups / Liquids</option>
@@ -144,49 +189,116 @@
       </div>
     </section>
 
-    <!-- 4. Triage & Report Processor -->
+    <!-- 4. Triage & Diagnostics Backend -->
     <section id="panel-triage" class="panel">
       <div class="grid-2">
         <div class="card">
-          <h2>1. Pills, Severity &amp; First-Aid Escalation</h2>
-          <p class="muted">Deterministic red-flag screen for deciding between routine monitoring, an in-person doctor/diagnostic visit, or emergency care.</p>
+          <h2>1. Severity &amp; First-Aid Escalation</h2>
           <label>Current prescribed pills
-            <input id="currentPills" type="text" placeholder="List medicines you are already taking" />
+            <input id="currentPills" type="text" placeholder="Already-prescribed medicines" />
           </label>
           <div class="row">
             <label>Severity score (1–10)
               <input id="severityScore" type="number" min="1" max="10" value="3" />
             </label>
-            <label>Temperature (°F, optional)
-              <input id="tempF" type="number" step="0.1" placeholder="e.g. 98.6" />
+            <label>Temperature (°F)
+              <input id="tempF" type="number" step="0.1" placeholder="98.6" />
             </label>
           </div>
-          <fieldset class="flags">
-            <legend>Warning signs</legend>
-            <label><input type="checkbox" class="redflag" value="Chest pain or pressure" /> Chest pain or pressure</label>
-            <label><input type="checkbox" class="redflag" value="Trouble breathing" /> Trouble breathing</label>
-            <label><input type="checkbox" class="redflag" value="Heavy bleeding or fainting" /> Heavy bleeding or fainting</label>
-            <label><input type="checkbox" class="redflag" value="Confusion or slurred speech" /> Confusion or slurred speech</label>
-          </fieldset>
-          <button id="evalBtn" class="primary" type="button">Evaluate Severity</button>
-          <div id="triageOut" class="callout">Enter symptoms and existing pills to see escalation guidance and first-aid precautions.</div>
+          <div style="margin:8px 0;display:flex;flex-wrap:wrap;gap:10px;">
+            <label class="inline"><input type="checkbox" class="redflag" value="Chest pain" /> Chest pain</label>
+            <label class="inline"><input type="checkbox" class="redflag" value="Trouble breathing" /> Trouble breathing</label>
+            <label class="inline"><input type="checkbox" class="redflag" value="Heavy bleeding" /> Heavy bleeding</label>
+            <label class="inline"><input type="checkbox" class="redflag" value="Confusion" /> Confusion</label>
+          </div>
+          <button id="evalBtn" class="primary" type="button">Evaluate &amp; Save to Diagnostics DB</button>
+          <div id="triageOut" class="callout">Enter symptoms to evaluate escalation and save in D1.</div>
         </div>
-
         <div class="card">
-          <h2>2. Media &amp; Diagnostic Report Processor</h2>
-          <p class="muted">Uploads stay inside your browser's IndexedDB queue (<code>queued → processing → done</code>). Images are reviewed via Dhanvantri Vision AI; text/CSV reports are parsed directly.</p>
+          <h2>2. Diagnostic Report Upload (D1 Backend)</h2>
+          <input id="diagTitle" type="text" placeholder="Report title (e.g. CBC Blood Test)" style="margin-bottom:8px;" />
           <input id="mediaInput" type="file" accept="image/*,video/*,.pdf,.txt,.csv" />
-          <button id="processBtn" class="primary" type="button" style="margin-top: 10px;">Store in DB &amp; Run Processor</button>
-          <div id="processorOut" class="callout">No files queued yet.</div>
+          <button id="processBtn" class="primary" type="button" style="margin-top:10px;">Analyze &amp; Save to D1</button>
+          <div id="processorOut" class="callout">No reports analyzed yet.</div>
+          <div id="diagHistory" style="margin-top:10px;"></div>
         </div>
       </div>
     </section>
 
-    <!-- 5. Care Calendar -->
+    <!-- 5. Fitness & Sports Tracker -->
+    <section id="panel-fitness" class="panel">
+      <div class="card">
+        <h2>Adaptive Fitness, Sports &amp; Exercise Library</h2>
+        <div class="row">
+          <select id="fitAbility">
+            <option value="general">General / Beginner</option>
+            <option value="wheelchair">Seated / Wheelchair-Friendly</option>
+            <option value="low_impact">Low-Impact / Joint &amp; Senior Care</option>
+            <option value="cardiac">Heart / Asthma Paced</option>
+            <option value="athlete">Intermediate / Sports Conditioning</option>
+          </select>
+          <select id="fitCategory">
+            <option value="all">All Categories</option>
+            <option value="weights">Gym &amp; Weights</option>
+            <option value="sports">Sports (Badminton, Cricket, Swim)</option>
+            <option value="cardio">Cardio &amp; Walking</option>
+            <option value="yoga">Yoga &amp; Mobility</option>
+            <option value="seated">Seated / Adaptive</option>
+          </select>
+        </div>
+        <div id="exerciseList" class="places"></div>
+        <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
+        <h3>Log Workout / Sport</h3>
+        <div class="row">
+          <input id="fitLogName" type="text" placeholder="Activity name" />
+          <input id="fitLogDur" type="number" placeholder="Minutes" />
+          <input id="fitLogCal" type="number" placeholder="Calories burned" />
+          <button id="fitLogBtn" class="primary" type="button">Log Activity</button>
+        </div>
+        <div id="fitLogsList"></div>
+      </div>
+    </section>
+
+    <!-- 6. Indian Household Food & Diet Calorie Tracker -->
+    <section id="panel-diet" class="panel">
+      <div class="card">
+        <h2>Indian Household Foods, Eating Habits &amp; Calorie Targets</h2>
+        <div class="row">
+          <label>Calorie Target <input id="tgtCal" type="number" value="2000" /></label>
+          <label>Protein Target (g) <input id="tgtProt" type="number" value="65" /></label>
+          <label>Water Target (L) <input id="tgtWater" type="number" step="0.1" value="2.5" /></label>
+          <label>Eating Habit
+            <select id="tgtDiet">
+              <option value="all">All Habits</option>
+              <option value="veg">Vegetarian</option>
+              <option value="egg">Eggetarian</option>
+              <option value="nonveg">Non-Veg</option>
+              <option value="diabetic">Diabetic-Friendly</option>
+            </select>
+          </label>
+          <button id="saveTargetBtn" class="primary" type="button" style="align-self:flex-end;">Save Targets</button>
+        </div>
+        <div class="callout">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <strong id="calSummary">0 / 2000 kcal today</strong>
+            <strong id="protSummary">0 / 65 g protein</strong>
+          </div>
+          <div class="progress-track"><div id="calProgress" class="progress-fill" style="width:0%;"></div></div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <input id="foodSearch" type="search" placeholder="Search Idli, Dosa, Roti, Dal, Rajma, Khichdi, Poha, Ragi..." style="flex:1;" />
+        </div>
+        <div id="foodCatalog" class="places"></div>
+        <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
+        <h3>Today's Logged Meals</h3>
+        <div id="foodLogsList"></div>
+      </div>
+    </section>
+
+    <!-- 7. Care Calendar -->
     <section id="panel-schedule" class="panel">
       <div class="card">
-        <h2>Follow-Up, Diet &amp; Existing Medication Schedule</h2>
-        <p class="muted">Add already-prescribed dose slots, hydration/meal reminders, or doctor visits and export directly to Google Calendar, Microsoft Outlook Calendar, or standard <code>.ics</code>.</p>
+        <h2>Follow-Up, Diet &amp; Medication Calendar</h2>
         <div class="row">
           <input id="schedTitle" type="text" placeholder="e.g. Prescribed morning dose after breakfast" />
           <input id="schedStart" type="datetime-local" />
@@ -196,34 +308,45 @@
       </div>
     </section>
 
-    <!-- 6. AI Care Agent -->
+    <!-- 8. AI Voice & Video Care Agent -->
     <section id="panel-assistant" class="panel">
       <div class="card">
-        <h2>Dhanvantri AI Care Agent</h2>
-        <p class="muted">Zero API key required. Describe any symptom, upload a health photo or lab report, or ask me to open any page, search Hyderabad care hubs, run triage, or add a reminder.</p>
-        <div id="chatMessages" class="chat-log" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafbfd;margin-bottom:10px;">
-          <div class="msg bot">Hi, I'm glad you reached out. How are you feeling today? You can also ask me to check a medicine, find nearby Hyderabad hospitals, or review a photo/report.</div>
+        <h2>Dhanvantri AI Voice &amp; Video Care Agent</h2>
+        <p class="muted">
+          Choose your language, speak directly to the agent to hear answers read back aloud, or open a live Video Call overlay for faster clarification.
+        </p>
+        <div class="row" style="margin-bottom:10px;">
+          <select id="agentLang" aria-label="Voice language" style="max-width:240px;">
+            <option value="en-IN">English (India)</option>
+            <option value="te-IN">తెలుగు (Telugu)</option>
+            <option value="hi-IN">हिन्दी (Hindi)</option>
+            <option value="ta-IN">தமிழ் (Tamil)</option>
+            <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+          </select>
+          <button id="voiceToggleBtn" class="voice-btn" type="button">🎙️ Speak to Agent</button>
+          <button id="startVideoCallBtn" class="route-btn" type="button" style="background:#0c2d48;padding:9px 14px;">📹 Start Video Call</button>
+          <label class="inline"><input id="autoSpeakChk" type="checkbox" checked /> Auto talkback</label>
         </div>
-        <div class="row" style="align-items:stretch;">
-          <input id="chatImageInput" type="file" accept="image/*" aria-label="Optional image attachment" style="max-width:220px;" />
-          <input id="chatInput" type="text" placeholder="Type your message or symptom..." style="flex:1 1 260px;" />
+        <div id="chatMessages" class="chat-log">
+          <div class="msg bot">Hi, I'm Dhanvantri. You can type, speak in your language, or start a video call—and I can open any page in this hub for you.</div>
+        </div>
+        <div class="row">
+          <input id="chatImageInput" type="file" accept="image/*" aria-label="Optional image attachment" style="max-width:210px;" />
+          <input id="chatInput" type="text" placeholder="e.g. 'Open Indian diet' or 'Show wheelchair hospitals'" style="flex:1;" />
           <button id="chatSendBtn" class="primary" type="button">Send</button>
         </div>
       </div>
     </section>
 
-    <!-- 7. Data Provenance -->
+    <!-- 9. Data Provenance -->
     <section id="panel-provenance" class="panel">
       <div class="card">
-        <h2>Section 4 Real-World Data Provenance</h2>
-        <p class="muted">Zero fabricated rows, mock stock inventories, or cached Google Places display text are stored in this repository.</p>
+        <h2>Data Provenance</h2>
         <ul>
-          <li><strong>OpenStreetMap Overpass API:</strong> 2,054 Hyderabad POIs (<code>pharmacy</code>, <code>hospital</code>, <code>clinic</code>, <code>laboratory</code>, <code>blood_bank</code>, and <code>wheelchair</code> tags) stored in Cloudflare D1 (<code>dhanvantri-facilities</code>).</li>
-          <li><strong>Telangana DME &amp; DCA Official Records:</strong> 320 official records (284 recognised hospitals + 36 Jeevandhara hospital pharmacies) stored in <code>dhanvantri-facilities</code> with direct drug-licence verification links.</li>
-          <li><strong>Extensive A–Z Medicines Dataset of India (Kaggle):</strong> 260,000+ active Indian medicine records hosted in Cloudflare D1 (<code>dhanvantri-meds</code>) and queried live via <code>GET /medicines</code>.</li>
-          <li><strong>Patient Profiles &amp; Health Reports:</strong> Stored per signed-in patient in Cloudflare D1 (<code>patients</code> and <code>patient_reports</code> tables) with SHA-256 password hashing.</li>
-          <li><strong>Google Maps outbound links:</strong> Used only as live navigation and rating URLs; Google Places display text is never saved to Git.</li>
-          <li><strong>Unreported stock, ratings &amp; blood units:</strong> Displayed honestly as <em>Not reported</em> unless supplied by a verified source.</li>
+          <li><strong>OpenStreetMap Overpass API:</strong> Hyderabad POIs stored in Cloudflare D1 (<code>dhanvantri-facilities</code>).</li>
+          <li><strong>Telangana DME &amp; DCA Official Records:</strong> Official hospital &amp; Jeevandhara pharmacy records stored in <code>dhanvantri-facilities</code>.</li>
+          <li><strong>Extensive A–Z Medicines Dataset of India:</strong> Indian medicine records hosted in Cloudflare D1 (<code>dhanvantri-meds</code>).</li>
+          <li><strong>Accessibility Re-Verification:</strong> User-verified wheelchair, ramp &amp; ambulance status stored in <code>facility_verifications</code>.</li>
         </ul>
       </div>
     </section>
@@ -233,26 +356,23 @@
     Built individually for JARVIS Build Hackathon 2026 (IIT Madras BS · JARVIS Society). Triage outputs support care navigation and never replace a licensed physician.
   </footer>
 
-  <!-- Full-Screen Login / New Patient Enrollment Gate -->
+  <!-- Full-Screen Login / Hospital Enrollment Gate -->
   <div id="authGate" class="auth-overlay">
     <div class="auth-card">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
         <span class="brand-dot"></span>
-        <strong style="font-size:1.15rem;color:var(--brand);">Dhanvantri · Patient Portal</strong>
+        <strong style="font-size:1.15rem;color:#0c2d48;">Dhanvantri · Patient Portal</strong>
       </div>
       <p class="muted">Sign in to access your Dashboard &amp; Health Chart, or enroll as a new patient.</p>
-
       <div class="auth-switch">
         <button id="showLoginBtn" class="active" type="button">Login</button>
         <button id="showSignupBtn" type="button">New Patient Enrollment</button>
       </div>
-
       <form id="loginForm">
         <label>Email <input id="loginEmail" type="email" required placeholder="patient@example.com" /></label>
         <label>Password <input id="loginPassword" type="password" required placeholder="Enter password" /></label>
         <button class="primary" type="submit" style="width:100%;">Login to Dashboard</button>
       </form>
-
       <form id="signupForm" style="display:none;">
         <div class="row">
           <label>Full Name * <input id="suName" type="text" required /></label>
@@ -263,73 +383,47 @@
           <label>Phone <input id="suPhone" type="tel" placeholder="+91 ..." /></label>
         </div>
         <div class="row">
-          <label>Date of Birth <input id="suDob" type="date" /></label>
           <label>Age <input id="suAge" type="number" min="0" max="120" /></label>
-          <label>Gender
-            <select id="suGender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
-          </label>
-          <label>Blood Group
-            <select id="suBlood"><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
-          </label>
-        </div>
-        <div class="row">
           <label>Height (cm) <input id="suHeight" type="number" step="0.1" /></label>
           <label>Weight (kg) <input id="suWeight" type="number" step="0.1" /></label>
-        </div>
-        <label>Address <input id="suAddress" type="text" placeholder="Full residential address" /></label>
-        <div class="row">
-          <label>Emergency Contact Name <input id="suEcName" type="text" /></label>
-          <label>Emergency Contact Phone <input id="suEcPhone" type="tel" /></label>
+          <label>Blood Group
+            <select id="suBlood">
+              <option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+              <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+            </select>
+          </label>
         </div>
         <label>Allergies <input id="suAllergies" type="text" placeholder="Drug, food, or environmental allergies" /></label>
         <label>Chronic Conditions <input id="suChronic" type="text" placeholder="e.g. Diabetes, Hypertension, Asthma" /></label>
-        <label>Current Medications <input id="suMeds" type="text" /></label>
-        <label>Medical History / Past Surgeries <input id="suHistory" type="text" /></label>
-        <button class="primary" type="submit" style="width:100%;">Complete Enrollment &amp; Open Dashboard</button>
+        <label>Medical History <input id="suHistory" type="text" /></label>
+        <button class="primary" type="submit" style="width:100%;">Complete Enrollment</button>
       </form>
-      <div id="authMsg" class="callout" style="display:none;"></div>
+      <div id="authMsg" class="callout urgent" style="display:none;"></div>
     </div>
   </div>
-
-  <!-- Bottom-Left Corner Profile Pill -->
-  <button id="profileFab" class="profile-fab hidden" type="button">
-    <span id="fabAvatar" class="avatar-fallback">P</span>
-    <span id="fabName">Patient</span>
-  </button>
 
   <!-- Slide-Out Profile & Health Chart Drawer -->
   <aside id="profileDrawer" class="drawer" aria-label="Patient Profile">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       <h2 style="margin:0;">My Health Profile</h2>
-      <button id="closeDrawerBtn" type="button">Close</button>
+      <button id="closeDrawerBtn" class="route-btn" type="button">Close</button>
     </div>
-
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
       <img id="drawerPhoto" alt="Profile photo" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid var(--line);display:none;" />
-      <div style="flex:1;">
-        <label style="margin:0;">Upload Profile Photo
-          <input id="photoUpload" type="file" accept="image/*" />
-        </label>
-      </div>
+      <label style="flex:1;">Upload Profile Photo
+        <input id="photoUpload" type="file" accept="image/*" />
+      </label>
     </div>
-
-    <div class="callout" id="healthChartBox" style="margin-bottom:14px;">
-      <strong>Health Chart Summary:</strong> <span id="bmiText">Add height &amp; weight to calculate BMI.</span>
+    <div class="callout" style="margin-bottom:14px;">
+      <strong>Health Chart:</strong> <span id="bmiText">Add height &amp; weight to calculate BMI.</span>
       <div class="bmi-bar"><div id="bmiMarker" class="bmi-marker" style="left:50%;display:none;"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--muted);">
-        <span>Underweight</span><span>Normal</span><span>Overweight</span><span>Obese</span>
-      </div>
     </div>
-
     <div class="row">
       <label>Age <input id="pfAge" type="number" /></label>
       <label>Height (cm) <input id="pfHeight" type="number" step="0.1" /></label>
       <label>Weight (kg) <input id="pfWeight" type="number" step="0.1" /></label>
     </div>
-    <div class="row">
-      <label>Blood Group <input id="pfBlood" type="text" /></label>
-      <label>Phone <input id="pfPhone" type="tel" /></label>
-    </div>
+    <label>Blood Group <input id="pfBlood" type="text" /></label>
     <label>Allergies <input id="pfAllergies" type="text" /></label>
     <label>Chronic Conditions <input id="pfChronic" type="text" /></label>
     <label>Current Medications <input id="pfMeds" type="text" /></label>
@@ -338,19 +432,32 @@
     <div id="profileMsg" class="muted" style="margin-top:6px;"></div>
 
     <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
-    <h3 style="margin:0 0 6px;">Medical Reports (PDF / Images)</h3>
-    <input id="reportTitle" type="text" placeholder="Report title (e.g. Blood Test Jan 2027)" />
-    <input id="reportFile" type="file" accept=".pdf,image/*" style="margin-top:6px;" />
-    <button id="uploadReportBtn" class="primary" type="button" style="width:100%;margin-top:8px;">Upload Report to Database</button>
+    <h3>Medical Reports (PDF / Images)</h3>
+    <input id="reportTitle" type="text" placeholder="Report title" style="margin-bottom:6px;" />
+    <input id="reportFile" type="file" accept=".pdf,image/*" />
+    <button id="uploadReportBtn" class="primary" type="button" style="width:100%;margin-top:8px;">Upload Report</button>
     <div id="reportsList" style="margin-top:8px;"></div>
 
     <button id="logoutBtn" type="button" style="width:100%;margin-top:18px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">Logout</button>
   </aside>
 
+  <!-- Video-Call Consultation Overlay -->
+  <div id="videoCallModal" class="video-modal hidden" role="dialog" aria-label="AI Video Call">
+    <div class="video-stage">
+      <video id="userCam" autoplay playsinline muted></video>
+      <div id="aiOrb" class="ai-orb">AI</div>
+    </div>
+    <div id="callCaption" class="call-caption">Tap <strong>Speak</strong> to ask Dhanvantri a question in your selected language.</div>
+    <div class="call-controls">
+      <button id="callSpeakBtn" class="voice-btn" type="button">🎙️ Speak</button>
+      <button id="endVideoCallBtn" class="sos" type="button">End Call</button>
+    </div>
+  </div>
+
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
